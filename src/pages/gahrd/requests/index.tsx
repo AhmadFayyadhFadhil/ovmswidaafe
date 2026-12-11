@@ -645,7 +645,13 @@ export default function GAHRDRequestsPage() {
           payload.vehicle_ids = [selectedVehicleId, selectedVehicleId2];
         }
 
-        await assignmentService.create(payload);
+        const assignRes = await assignmentService.create(payload);
+        const isEditAction = selectedRequest?.driverName !== "Not Assigned" || selectedRequest?.vehicleModel !== "Not Assigned" || selectedRequest?.is_external;
+        setIsAssignModalOpen(false);
+        const hasNotice = assignRes?.message && (assignRes.message.includes("dialihkan") || assignRes.message.includes("Catatan Antrean"));
+        showToast(hasNotice ? assignRes.message! : (isEditAction ? "Perubahan penugasan berhasil disimpan!" : "Driver & Kendaraan berhasil ditugaskan!"));
+        await fetchData();
+        return;
       }
 
       const isEditAction = selectedRequest?.driverName !== "Not Assigned" || selectedRequest?.vehicleModel !== "Not Assigned" || selectedRequest?.is_external;
