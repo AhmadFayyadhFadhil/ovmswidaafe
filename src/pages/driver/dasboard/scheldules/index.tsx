@@ -11,6 +11,7 @@ export interface TripHistory {
   id: string;
   tripId: string;
   datetime: string;
+  rawDate?: string;
   passenger: string;
   passengerAvatar: string;
   vehicleType: string;
@@ -23,9 +24,26 @@ interface TripSchedulePageProps {
   onViewDetail: (id: string) => void;
 }
 
+function parseTripDateYmd(val?: string): string {
+  if (!val) return "";
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+  const d = new Date(s.includes(" ") ? s.replace(" ", "T") : s);
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  return "";
+}
+
 export default function TripSchedulePage({ trips, onViewDetail }: TripSchedulePageProps) {
   const [search, setSearch]       = useState("");
   const [statusFilter, setStatus] = useState("All Statuses");
+  const [dateFrom, setDateFrom]   = useState("");
+  const [dateTo, setDateTo]       = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const filtered = trips.filter((t) => {
     const q = search.toLowerCase();
@@ -39,7 +57,16 @@ export default function TripSchedulePage({ trips, onViewDetail }: TripSchedulePa
       statusFilter === "All Statuses" ||
       t.status.toLowerCase() === statusFilter.toLowerCase();
 
-    return matchQ && matchStatus;
+    let matchDate = true;
+    if (dateFrom || dateTo) {
+      const tripYmd = parseTripDateYmd(t.rawDate || t.datetime);
+      if (tripYmd) {
+        if (dateFrom && tripYmd < dateFrom) matchDate = false;
+        if (dateTo && tripYmd > dateTo) matchDate = false;
+      }
+    }
+
+    return matchQ && matchStatus && matchDate;
   });
 
   return (
@@ -68,21 +95,75 @@ export default function TripSchedulePage({ trips, onViewDetail }: TripSchedulePa
           />
         </div>
 
-        {/* Status Select */}
-        <div className="relative min-w-[170px] self-start sm:self-auto">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatus(e.target.value)}
-            className="w-full h-11 pl-3.5 pr-9 bg-white border border-[#e2e8f0] rounded-xl text-[13px] font-bold text-[#475569] outline-none appearance-none cursor-pointer focus:ring-2 focus:ring-[#1e3a8a]/20 shadow-2xs transition-all"
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowDatePicker((p) => !p)}
+            className={`h-11 px-3.5 rounded-xl text-[12.5px] font-bold border transition-all flex items-center gap-2 cursor-pointer ${
+              dateFrom || dateTo || showDatePicker
+                ? "bg-[#eff4ff] border-[#1e3a8a] text-[#1e3a8a]"
+                : "bg-white border-[#e2e8f0] text-[#475569] hover:bg-slate-50"
+            }`}
           >
-            <option value="All Statuses">Semua Status</option>
-            <option value="Completed">Selesai</option>
-            <option value="Cancelled">Dibatalkan</option>
-            <option value="Rejected">Ditolak</option>
-          </select>
-          <Icon name="expand_more" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] text-[20px] pointer-events-none" />
+            <Icon name="calendar_today" className="text-[16px]" />
+            <span>
+              {dateFrom || dateTo
+                ? `${dateFrom || "..."} s/d ${dateTo || "..."}`
+                : "Pilih Rentang Tanggal"}
+            </span>
+          </button>
+
+          {/* Status Select */}
+          <div className="relative min-w-[170px]">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatus(e.target.value)}
+              className="w-full h-11 pl-3.5 pr-9 bg-white border border-[#e2e8f0] rounded-xl text-[13px] font-bold text-[#475569] outline-none appearance-none cursor-pointer focus:ring-2 focus:ring-[#1e3a8a]/20 shadow-2xs transition-all"
+            >
+              <option value="All Statuses">Semua Status</option>
+              <option value="Completed">Selesai</option>
+              <option value="Cancelled">Dibatalkan</option>
+              <option value="Rejected">Ditolak</option>
+            </select>
+            <Icon name="expand_more" className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] text-[20px] pointer-events-none" />
+          </div>
         </div>
       </div>
+
+      {showDatePicker && (
+        <div className="bg-white border border-[#dbeafe] rounded-2xl p-4 flex flex-wrap items-end gap-3 shadow-xs">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Dari Tanggal</label>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-9 px-3 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Sampai Tanggal</label>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-9 px-3 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
+            />
+          </div>
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+              className="h-9 px-3.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Reset Tanggal
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Main Table Container */}
       <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">

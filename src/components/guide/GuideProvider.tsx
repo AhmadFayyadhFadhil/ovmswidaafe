@@ -36,15 +36,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const role = (user?.role?.toLowerCase() || 'employee') as GuideRole;
   const availableTours = getToursForRole(role);
 
-  // Check first-time login for Welcome Modal
-  useEffect(() => {
-    if (!user) return;
-    const welcomeKey = `ovms_guide_welcome_${user.id || user.nik || role}`;
-    const hasSeenWelcome = localStorage.getItem(welcomeKey);
-    if (!hasSeenWelcome) {
-      setIsWelcomeModalOpen(true);
-    }
-  }, [user, role]);
+  // Do not auto-open Welcome Modal on login; user can open guides anytime via Topbar GuideButton
 
   const handleCloseWelcome = (start: boolean) => {
     if (user) {

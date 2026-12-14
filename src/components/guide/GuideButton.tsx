@@ -43,12 +43,12 @@ export function GuideButton() {
       {/* Topbar Guide Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="h-8 sm:h-9 px-2.5 sm:px-3 bg-slate-100 hover:bg-slate-200 text-[#1e3a8a] text-[11px] sm:text-[12px] font-bold rounded-xl border border-slate-200/80 shadow-2xs transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer active:scale-95"
+        className="h-8 sm:h-9 px-2 sm:px-3 bg-slate-100 hover:bg-slate-200 text-[#1e3a8a] text-[11px] sm:text-[12px] font-bold rounded-xl border border-slate-200/80 shadow-2xs transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer active:scale-95"
         title="Buka Menu Panduan / Interactive Guide"
         data-guide="guide-button"
       >
         <Icon name="help_outline" className="text-[16px] sm:text-[18px]" />
-        <span>Panduan</span>
+        <span className="hidden sm:inline">Panduan</span>
       </button>
 
       {/* Guide Dropdown Menu */}
