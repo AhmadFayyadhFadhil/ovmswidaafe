@@ -78,8 +78,8 @@ export function Topbar({
     navigate(`/${role}/notifications`);
   };
   return (
-    <header className="bg-white border-b border-[#e2e8f0] px-3 sm:px-8 h-14 sm:h-[68px] flex items-center justify-between gap-2 flex-shrink-0 shadow-sm">
-      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+    <header className="w-full bg-white border-b border-[#e2e8f0] px-3 sm:px-8 h-14 sm:h-[68px] flex items-center justify-between gap-2 flex-shrink-0 shadow-sm">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 overflow-hidden">
         {/* Toggle menu button (Desktop & Mobile) */}
         <button 
           type="button"
