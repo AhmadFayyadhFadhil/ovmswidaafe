@@ -283,7 +283,11 @@ export default function MyRequestsPage() {
   const navigate = useNavigate();
   const { user } = useAuthContext();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatus] = useState("All Status");
+  const [statusFilter, setStatus] = useState("All");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [expanded, setExpanded] = useState<string | null>(null);
   const autoExpandedRef = useRef<boolean>(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -376,7 +380,7 @@ export default function MyRequestsPage() {
   // Reset pagination on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, dateFrom, dateTo, sortOrder]);
 
   // Auto-expand request and trigger rating modal if requested in query params
   useEffect(() => {
@@ -402,37 +406,75 @@ export default function MyRequestsPage() {
     }
   }, [requests]);
 
-  const filtered = useMemo(() => requests.filter(r => {
-    const matchSearch =
-      search === "" ||
-      r.destination.toLowerCase().includes(search.toLowerCase()) ||
-      r.id.toLowerCase().includes(search.toLowerCase()) ||
-      (r.purpose || "").toLowerCase().includes(search.toLowerCase());
+  const filtered = useMemo(() => {
+    const parseReqYmd = (r: any): string => {
+      const raw = r.start_time || r.startTime || r.created_at || r.date || "";
+      const s = String(raw).trim();
+      if (!s) return "";
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+      const d = new Date(s.includes(" ") ? s.replace(" ", "T") : s);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+      return "";
+    };
 
-    if (!matchSearch) return false;
+    const result = requests.filter(r => {
+      const matchSearch =
+        search === "" ||
+        r.destination.toLowerCase().includes(search.toLowerCase()) ||
+        r.id.toLowerCase().includes(search.toLowerCase()) ||
+        (r.purpose || "").toLowerCase().includes(search.toLowerCase());
 
-    if (statusFilter === "All Status" || statusFilter === "Semua Status") {
-      return !["completed", "rejected", "cancelled"].includes(r.rawStatus);
-    }
-    if (statusFilter === "In Progress" || statusFilter === "Sedang Berjalan") {
-      return ["on_going", "driver_assigned", "approved_hrd_ga", "approved_hrd"].includes(r.rawStatus);
-    }
-    if (statusFilter === "Pending" || statusFilter === "Menunggu") {
-      return ["submitted", "approved_department", "waiting_driver", "assigned_by_ga"].includes(r.rawStatus);
-    }
-    if (statusFilter === "Completed" || statusFilter === "Selesai") {
-      return r.rawStatus === "completed";
-    }
-    if (statusFilter === "Rejected" || statusFilter === "Ditolak") {
-      return ["rejected", "cancelled"].includes(r.rawStatus);
-    }
-    return true;
-  }), [requests, search, statusFilter]);
+      if (!matchSearch) return false;
+
+      if (dateFrom || dateTo) {
+        const ymd = parseReqYmd(r);
+        if (ymd) {
+          if (dateFrom && ymd < dateFrom) return false;
+          if (dateTo && ymd > dateTo) return false;
+        }
+      }
+
+      if (statusFilter === "All Status" || statusFilter === "Semua Status") {
+        return !["completed", "rejected", "cancelled"].includes(r.rawStatus);
+      }
+      if (statusFilter === "All") {
+        return true;
+      }
+      if (statusFilter === "In Progress" || statusFilter === "Sedang Berjalan") {
+        return ["on_going", "driver_assigned", "approved_hrd_ga", "approved_hrd"].includes(r.rawStatus);
+      }
+      if (statusFilter === "Pending" || statusFilter === "Menunggu") {
+        return ["submitted", "approved_department", "waiting_driver", "assigned_by_ga"].includes(r.rawStatus);
+      }
+      if (statusFilter === "Completed" || statusFilter === "Selesai") {
+        return r.rawStatus === "completed";
+      }
+      if (statusFilter === "Rejected" || statusFilter === "Ditolak") {
+        return ["rejected", "cancelled"].includes(r.rawStatus);
+      }
+      return true;
+    });
+
+    return [...result].sort((a, b) => {
+      const timeA = new Date(a.start_time || a.startTime || a.created_at || 0).getTime() || Number(a.id) || 0;
+      const timeB = new Date(b.start_time || b.startTime || b.created_at || 0).getTime() || Number(b.id) || 0;
+      return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
+    });
+  }, [requests, search, statusFilter, dateFrom, dateTo, sortOrder]);
 
   const totalCount = requests.length;
-  const pendingCount = useMemo(() => requests.filter(r => ["submitted", "approved_department"].includes(r.rawStatus)).length, [requests]);
-  const activeCount = useMemo(() => requests.filter(r => r.rawStatus === "on_going").length, [requests]);
+  const pendingCount = useMemo(
+    () => requests.filter(r => ["submitted", "approved_department", "waiting_driver", "assigned_by_ga"].includes(r.rawStatus)).length,
+    [requests]
+  );
+  const activeCount = useMemo(
+    () => requests.filter(r => ["on_going", "driver_assigned", "approved_hrd_ga", "approved_hrd"].includes(r.rawStatus)).length,
+    [requests]
+  );
   const completedCount = useMemo(() => requests.filter(r => r.rawStatus === "completed").length, [requests]);
+  const rejectedCount = useMemo(() => requests.filter(r => ["rejected", "cancelled"].includes(r.rawStatus)).length, [requests]);
 
   const totalPages = Math.ceil(filtered.length / itemsPerPage) || 1;
   const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -533,27 +575,46 @@ export default function MyRequestsPage() {
           </button>
         </div>
 
-        {/* Stat Cards */}
+        {/* Clickable Stat Cards (Also act as status filters) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { icon: "receipt_long", iconBg: "bg-[#e5eeff]", iconColor: "text-[#00236f]", value: String(totalCount), label: "Total Permohonan", sub: "Semua pengajuan" },
-            { icon: "pending_actions", iconBg: "bg-[#ffd9d5]", iconColor: "text-[#ba1a1a]", value: String(pendingCount), label: "Menunggu Persetujuan", sub: "Memerlukan tindakan", live: pendingCount > 0 },
-            { icon: "commute", iconBg: "bg-[#e5eeff]", iconColor: "text-[#4059aa]", value: String(activeCount), label: "Permohonan Aktif", sub: "Sedang dalam tugas", active: activeCount > 0 },
-            { icon: "check_circle", iconBg: "bg-emerald-50 border border-emerald-100", iconColor: "text-emerald-600", value: String(completedCount), label: "Permohonan Selesai", sub: "Perjalanan selesai" },
-          ].map((c, i) => (
-            <div key={i} className="bg-white rounded-2xl p-5 border border-[#e2e8f0] shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5">
-              <div className="flex items-center justify-between mb-3">
-                <div className={`w-10 h-10 ${c.iconBg} rounded-xl flex items-center justify-center`}>
-                  <Icon name={c.icon} className={`${c.iconColor} text-[20px]`} />
+            { filterKey: "All", icon: "receipt_long", iconBg: "bg-[#e5eeff]", iconColor: "text-[#00236f]", value: String(totalCount), label: "Total Permohonan", sub: "Semua pengajuan" },
+            { filterKey: "Pending", icon: "pending_actions", iconBg: "bg-[#ffd9d5]", iconColor: "text-[#ba1a1a]", value: String(pendingCount), label: "Menunggu Persetujuan", sub: "Memerlukan tindakan", live: pendingCount > 0 },
+            { filterKey: "In Progress", icon: "commute", iconBg: "bg-[#e5eeff]", iconColor: "text-[#4059aa]", value: String(activeCount), label: "Permohonan Aktif", sub: "Terjadwal & sedang jalan", active: activeCount > 0 },
+            { filterKey: "Completed", icon: "check_circle", iconBg: "bg-emerald-50 border border-emerald-100", iconColor: "text-emerald-600", value: String(completedCount), label: "Permohonan Selesai", sub: "Perjalanan selesai" },
+          ].map((c, i) => {
+            const isSelected = statusFilter === c.filterKey;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setStatus(prev => (prev === c.filterKey && c.filterKey !== "All" ? "All" : c.filterKey))}
+                className={`text-left rounded-2xl p-5 border transition-all hover:-translate-y-0.5 cursor-pointer ${
+                  isSelected
+                    ? "bg-[#f8faff] border-[#00236f] ring-2 ring-[#00236f]/20 shadow-md"
+                    : "bg-white border-[#e2e8f0] shadow-sm hover:shadow-md hover:border-[#cbd5e1]"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className={`w-10 h-10 ${c.iconBg} rounded-xl flex items-center justify-center`}>
+                    <Icon name={c.icon} className={`${c.iconColor} text-[20px]`} />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {isSelected && (
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#00236f] text-white">
+                        Aktif
+                      </span>
+                    )}
+                    {c.live && <span className="w-2 h-2 rounded-full bg-[#ba1a1a] animate-pulse" />}
+                    {c.active && <span className="w-2 h-2 rounded-full bg-[#4059aa] animate-pulse" />}
+                  </div>
                 </div>
-                {c.live && <span className="w-2 h-2 rounded-full bg-[#ba1a1a] animate-pulse" />}
-                {c.active && <span className="w-2 h-2 rounded-full bg-[#4059aa] animate-pulse" />}
-              </div>
-              <div className={`text-[32px] font-bold leading-none ${c.active ? "text-[#4059aa]" : "text-[#0f172a]"}`}>{c.value}</div>
-              <div className="text-[12px] font-semibold text-[#475569] mt-1">{c.label}</div>
-              <div className="text-[11px] text-[#94a3b8] mt-0.5">{c.sub}</div>
-            </div>
-          ))}
+                <div className={`text-[32px] font-bold leading-none ${c.active ? "text-[#4059aa]" : "text-[#0f172a]"}`}>{c.value}</div>
+                <div className="text-[12px] font-semibold text-[#475569] mt-1">{c.label}</div>
+                <div className="text-[11px] text-[#94a3b8] mt-0.5">{c.sub}</div>
+              </button>
+            );
+          })}
         </div>
 
         {/* Filters */}
@@ -564,21 +625,74 @@ export default function MyRequestsPage() {
               placeholder="Cari keperluan, ID, atau driver..."
               className="w-full h-10 pl-9 pr-4 border border-[#e2e8f0] bg-white rounded-xl text-[13px] focus:outline-none focus:ring-2 focus:ring-[#00236f]/20 transition-all" />
           </div>
-          <select value={statusFilter} onChange={e => setStatus(e.target.value)}
-            className="h-10 px-4 border border-[#e2e8f0] bg-white rounded-xl text-[13px] font-semibold text-[#475569] focus:outline-none focus:ring-2 focus:ring-[#00236f]/20 appearance-none pr-8">
-            <option value="All Status">Semua Status Aktif</option>
-            <option value="In Progress">Sedang Berjalan</option>
-            <option value="Pending">Menunggu Persetujuan</option>
-            <option value="Completed">Selesai</option>
-            <option value="Rejected">Ditolak / Batal</option>
-          </select>
-          <button className="h-10 px-4 border border-[#e2e8f0] bg-white rounded-xl text-[12px] font-bold text-[#475569] hover:bg-[#f8fafc] transition-colors flex items-center gap-2">
-            <Icon name="calendar_today" className="text-[15px]" />Pilih Rentang Tanggal
+          <button
+            type="button"
+            onClick={() => setStatus(prev => (prev === "Rejected" ? "All" : "Rejected"))}
+            className={`h-10 px-4 border rounded-xl text-[12px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
+              statusFilter === "Rejected"
+                ? "bg-rose-50 border-rose-500 text-rose-700 ring-2 ring-rose-500/20"
+                : "border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]"
+            }`}
+          >
+            <Icon name="cancel" className="text-[15px]" />
+            <span>Ditolak / Batal{rejectedCount > 0 ? ` (${rejectedCount})` : ""}</span>
           </button>
-          <button className="h-10 px-4 border border-[#e2e8f0] bg-white rounded-xl text-[12px] font-bold text-[#475569] hover:bg-[#f8fafc] transition-colors flex items-center gap-2">
-            <Icon name="sort" className="text-[15px]" />Urutkan
+          <button
+            type="button"
+            onClick={() => setShowDatePicker(prev => !prev)}
+            className={`h-10 px-4 border rounded-xl text-[12px] font-bold transition-colors flex items-center gap-2 cursor-pointer ${
+              dateFrom || dateTo || showDatePicker
+                ? "bg-[#eff4ff] border-[#00236f] text-[#00236f]"
+                : "border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]"
+            }`}
+          >
+            <Icon name="calendar_today" className="text-[15px]" />
+            <span>{dateFrom || dateTo ? `${dateFrom || "..."} s/d ${dateTo || "..."}` : "Pilih Rentang Tanggal"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortOrder(prev => (prev === "desc" ? "asc" : "desc"))}
+            className="h-10 px-4 border border-[#e2e8f0] bg-white rounded-xl text-[12px] font-bold text-[#475569] hover:bg-[#f8fafc] transition-colors flex items-center gap-2 cursor-pointer"
+          >
+            <Icon name="sort" className="text-[15px]" />
+            <span>{sortOrder === "desc" ? "Urutkan: Terbaru" : "Urutkan: Terlama"}</span>
           </button>
         </div>
+
+        {showDatePicker && (
+          <div className="bg-white border border-[#dbeafe] rounded-2xl p-4 flex flex-wrap items-end gap-3 shadow-xs">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Dari Tanggal</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={e => setDateFrom(e.target.value)}
+                className="h-9 px-3 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00236f]/20"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Sampai Tanggal</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={e => setDateTo(e.target.value)}
+                className="h-9 px-3 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00236f]/20"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="h-9 px-3.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Reset Tanggal
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Request List */}
         {loading ? (

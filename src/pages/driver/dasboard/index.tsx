@@ -513,6 +513,7 @@ export default function DriverDashboard() {
       id: r.id,
       tripId: `#REQ-${r.id}`,
       datetime: dateStr,
+      rawDate: r.start_time || r.startTime || r.date || "",
       passenger: name,
       passengerAvatar: avatar,
       vehicleType: r.vehicleModel || "Unassigned",
@@ -1450,12 +1451,12 @@ export default function DriverDashboard() {
                                 <div>
                                   Anda ditugaskan untuk <strong>Sesi Penjemputan</strong> menggunakan kendaraan <strong>{assignedVehicleName}</strong>
                                   {currentTrip.return_departure_time ? ` pada pukul ${currentTrip.return_departure_time.split(" ")[1] || currentTrip.return_departure_time}` : ''}.
-                                  {partnerDriverName ? ` Sesi Pengantaran telah diselesaikan oleh ${partnerDriverName}${partnerVehicleName ? ` (${partnerVehicleName})` : ''}.` : ''}
+                                  {!isWaitingForSesi1 && partnerDriverName ? ` Sesi Pengantaran telah diselesaikan oleh ${partnerDriverName}${partnerVehicleName ? ` (${partnerVehicleName})` : ''}.` : ''}
                                 </div>
                                 <div className="text-[10.5px] text-amber-200/90 bg-amber-900/30 p-2 rounded-lg border border-amber-500/20 flex items-start gap-1.5">
                                   <Icon name="info" className="text-xs mt-0.5 text-amber-400 shrink-0" />
                                   <span>
-                                    Pastikan Anda dan kendaraan berstatus standby/free tidak bertabrakan dengan penugasan lain menjelang waktu penjemputan. Penugasan penjemputan masih dapat disesuaikan oleh Koordinator Driver jika diperlukan.
+                                    Catatan: Jadwal penjemputan ini bersifat tentatif dan dapat dialihkan atau disesuaikan oleh Koordinator Driver sebelum Anda berangkat jemput.
                                   </span>
                                 </div>
                               </div>

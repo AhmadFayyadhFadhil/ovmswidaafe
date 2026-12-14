@@ -405,6 +405,8 @@ export default function User({ onNavigate }: { onNavigate?: (p: string) => void 
                 <option value="Approver">Approver</option>
                 <option value="Employee">Karyawan</option>
                 <option value="Driver">Driver</option>
+                <option value="Driver Coordinator">Koordinator Driver</option>
+                <option value="Security">Security (Keamanan)</option>
               </select>
             </div>
           </div>

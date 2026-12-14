@@ -48,7 +48,7 @@ export function GuideButton() {
         data-guide="guide-button"
       >
         <Icon name="help_outline" className="text-[16px] sm:text-[18px]" />
-        <span>Panduan</span>
+        <span className="hidden sm:inline">Panduan</span>
       </button>
 
       {/* Guide Dropdown Menu */}

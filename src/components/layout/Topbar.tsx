@@ -78,20 +78,20 @@ export function Topbar({
     navigate(`/${role}/notifications`);
   };
   return (
-    <header className="bg-white border-b border-[#e2e8f0] px-4 sm:px-8 h-[68px] flex items-center justify-between flex-shrink-0 shadow-sm">
-      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+    <header className="bg-white border-b border-[#e2e8f0] px-3 sm:px-8 h-14 sm:h-[68px] flex items-center justify-between gap-2 flex-shrink-0 shadow-sm">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
         {/* Toggle menu button (Desktop & Mobile) */}
         <button 
           type="button"
           onClick={onMenuClick}
-          className="p-2 rounded-xl text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#1e3a8a] transition-all cursor-pointer flex-shrink-0 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
+          className="p-1.5 sm:p-2 rounded-xl text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#1e3a8a] transition-all cursor-pointer flex-shrink-0 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
           title={isSidebarCollapsed ? "Tampilkan Menu Sidebar (Ctrl + B)" : "Sembunyikan Menu Sidebar (Ctrl + B)"}
           aria-label={isSidebarCollapsed ? "Tampilkan Menu Sidebar" : "Sembunyikan Menu Sidebar"}
         >
-          <Icon name={isSidebarCollapsed ? "menu" : "menu_open"} className="text-[22px] transition-transform duration-200" />
+          <Icon name={isSidebarCollapsed ? "menu" : "menu_open"} className="text-[20px] sm:text-[22px] transition-transform duration-200" />
         </button>
 
-        <h1 className="text-[15px] sm:text-[18px] font-bold text-[#0f172a] shrink-0 whitespace-nowrap">{title}</h1>
+        <h1 className="text-[14px] sm:text-[18px] font-bold text-[#0f172a] truncate min-w-0" title={title}>{title}</h1>
         
         {/* Render search bar ONLY on History / Audit pages */}
         {(showSearch || window.location.pathname.includes('/history') || window.location.pathname.includes('/audit')) && (
@@ -102,19 +102,19 @@ export function Topbar({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-3 sm:gap-4 flex-shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-4 flex-shrink-0">
         <GuideButton />
 
         {user && user.role?.toLowerCase() !== "security" && (
           <button 
             onClick={handleNotificationClick}
-            className="p-2 text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-100 rounded-xl relative cursor-pointer transition-all flex items-center justify-center"
+            className="p-1.5 sm:p-2 text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-100 rounded-xl relative cursor-pointer transition-all flex items-center justify-center"
             title="Notifikasi"
             data-guide="notifications"
           >
-            <Icon name="notifications" className="text-[22px]" />
+            <Icon name="notifications" className="text-[20px] sm:text-[22px]" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4.5 h-4.5 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-white">
+              <span className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-4 h-4 sm:w-4.5 sm:h-4.5 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-white">
                 {unreadCount}
               </span>
             )}
