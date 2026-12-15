@@ -443,17 +443,17 @@ export default function Vehicle({ onNavigate }: { onNavigate?: (p: string) => vo
                       </div>
 
                       <div className="grid grid-cols-3 gap-3 pt-1">
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[#94a3b8] block text-[10px] uppercase font-bold tracking-wider">Tipe</span>
-                          <span className="text-[12.5px] font-semibold text-[#0f172a]">{v.type}</span>
+                          <span className="text-[12.5px] font-semibold text-[#0f172a] break-words">{v.type}</span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[#94a3b8] block text-[10px] uppercase font-bold tracking-wider">Kapasitas</span>
                           <span className="text-[12.5px] font-semibold text-[#0f172a]">{v.capacity || 0} org</span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[#94a3b8] block text-[10px] uppercase font-bold tracking-wider">Odometer</span>
-                          <span className="text-[12.5px] font-bold font-mono text-blue-900">{v.odometer ? `${Number(v.odometer).toLocaleString('id-ID')} KM` : '-'}</span>
+                          <span className="text-[12.5px] font-bold font-mono text-blue-900 break-words">{v.odometer ? `${Number(v.odometer).toLocaleString('id-ID')} KM` : '-'}</span>
                         </div>
                       </div>
 

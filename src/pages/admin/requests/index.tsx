@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Layout, Icon } from "@/components/layout/RoleLayout";
 import { useApi } from "@/hooks/useApi";
-import { requestService } from "@/services/modules/requestService";
+import { requestService, type SlotAvailabilityResult } from "@/services/modules/requestService";
+import { FullSlotWarningModal } from "@/components/ui/FullSlotWarningModal";
 import { driverService } from "@/services/modules/driverService";
 import { assignmentService } from "@/services/modules/assignmentService";
 import { departmentService } from "@/services/modules/departmentService";
@@ -75,6 +76,10 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
     notes: "",
   });
   const [adding, setAdding] = useState(false);
+  const [fullSlotModal, setFullSlotModal] = useState<{ open: boolean; data: SlotAvailabilityResult | null }>({
+    open: false,
+    data: null,
+  });
   const [passengers, setPassengers] = useState<{ name: string; department_id: string }[]>([]);
   const [formError, setFormError] = useState("");
 
@@ -372,15 +377,10 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
     }
   };
 
-  const handleAddRequestSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.purpose || !formData.destinationCity || !formData.destinationPlace || !formData.startTime) {
-      setFormError("Keperluan perjalanan, kota tujuan, lokasi tujuan, dan waktu keberangkatan wajib diisi.");
-      return;
-    }
-
+  const submitAdminRequest = async () => {
     setAdding(true);
     setFormError("");
+    setFullSlotModal({ open: false, data: null });
     try {
       const payload = {
         purpose: formData.purpose,
@@ -414,6 +414,33 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
     } finally {
       setAdding(false);
     }
+  };
+
+  const handleAddRequestSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.purpose || !formData.destinationCity || !formData.destinationPlace || !formData.startTime) {
+      setFormError("Keperluan perjalanan, kota tujuan, lokasi tujuan, dan waktu keberangkatan wajib diisi.");
+      return;
+    }
+
+    setAdding(true);
+    setFormError("");
+    try {
+      const availability = await requestService.checkAvailability({
+        start_time: formData.startTime.replace("T", " ") + ":00",
+        end_time: formData.endTime ? formData.endTime.replace("T", " ") + ":00" : null,
+      });
+
+      if (availability?.is_full) {
+        setAdding(false);
+        setFullSlotModal({ open: true, data: availability });
+        return;
+      }
+    } catch (err) {
+      console.warn("Availability check skipped due to error:", err);
+    }
+
+    await submitAdminRequest();
   };
 
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -1316,10 +1343,23 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
           </div>
         </div>
       )}
+      <FullSlotWarningModal
+        isOpen={fullSlotModal.open}
+        availability={fullSlotModal.data}
+        submitting={adding}
+        summary={{
+          purpose: formData.purpose,
+          destination: `${formData.destinationCity} — ${formData.destinationPlace}`,
+          schedule: `${formData.startTime.replace("T", " ")}${formData.endTime ? " s/d " + formData.endTime.replace("T", " ") : ""}`,
+          passengerCount: Math.max(passengers.filter(p => p.name.trim() !== "").length, formData.passengerCount),
+        }}
+        onCancel={() => setFullSlotModal({ open: false, data: null })}
+        onConfirm={submitAdminRequest}
+      />
       {/* Custom Confirm Cancel Assignment Modal */}
       {cancelConfirmRequestId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs animate-fadein p-4">
-          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-md shadow-2xl relative animate-fadein">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs animate-fadein p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-md shadow-2xl relative animate-fadein my-auto">
             <button
               onClick={() => setCancelConfirmRequestId(null)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"

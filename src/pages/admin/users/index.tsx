@@ -507,7 +507,7 @@ export default function User({ onNavigate }: { onNavigate?: (p: string) => void 
         {/* Bottom Row */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pb-4">
           {/* User Distribution */}
-          <div className="col-span-7 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+          <div className="col-span-1 lg:col-span-7 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
             <h3 className="text-[15px] font-bold text-[#0f172a] mb-4">Distribusi Pengguna</h3>
             {loading ? (
               <div className="text-center text-[#94a3b8] text-[13px] py-4">Memuat data...</div>
@@ -533,7 +533,7 @@ export default function User({ onNavigate }: { onNavigate?: (p: string) => void 
             )}
           </div>
           {/* Access Roles */}
-          <div className="col-span-5 bg-[#0f2a5e] rounded-2xl p-5 shadow-sm">
+          <div className="col-span-1 lg:col-span-5 bg-[#0f2a5e] rounded-2xl p-5 shadow-sm">
             <h3 className="text-[15px] font-bold text-white mb-1">Manajemen Akses</h3>
             <p className="text-[12px] text-[#93c5fd] mb-4">Kelola hak akses dan pemetaan departemen untuk setiap role pengguna.</p>
             <div className="space-y-2.5">

@@ -593,8 +593,8 @@ export default function ApprovalManagement() {
 
       {/* Custom Reject Modal */}
       {rejectModal.isOpen && (
-        <div className="fixed inset-0 z-55 flex items-center justify-center bg-black/55 backdrop-blur-sm animate-fadein p-4">
-          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-md shadow-2xl relative">
+        <div className="fixed inset-0 z-55 flex items-center justify-center bg-black/55 backdrop-blur-sm animate-fadein p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-md shadow-2xl relative my-auto">
             <button 
               onClick={() => setRejectModal({ isOpen: false, requestId: null, reason: "" })}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"

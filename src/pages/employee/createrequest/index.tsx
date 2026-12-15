@@ -3,7 +3,8 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Layout as RoleLayout } from "@/components/layout/RoleLayout";
 import { Icon } from "@/components/ui/Icon";
-import { requestService } from "@/services/modules/requestService";
+import { requestService, type SlotAvailabilityResult } from "@/services/modules/requestService";
+import { FullSlotWarningModal } from "@/components/ui/FullSlotWarningModal";
 import { useAuthContext } from "@/auth/authContext";
 import { apiClient } from "@/services/api/api";
 
@@ -224,8 +225,28 @@ export default function CreateRequestPage({ onNavigate }: Props) {
 
   const [formError,  setFormError]  = useState("");
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [fullSlotModal, setFullSlotModal] = useState<{ open: boolean; data: SlotAvailabilityResult | null }>({
+    open: false,
+    data: null,
+  });
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertMessage, setAlertMessage] = useState("");
+
+  const formatDateTimeForBackend = (dtStr: string): string => {
+    if (!dtStr) return "";
+    const d = new Date(dtStr);
+    if (isNaN(d.getTime())) {
+      return dtStr.includes("T") ? dtStr.replace("T", " ").substring(0, 19) : dtStr;
+    }
+    const YYYY = d.getFullYear();
+    const MM = String(d.getMonth() + 1).padStart(2, "0");
+    const DD = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `${YYYY}-${MM}-${DD} ${hh}:${mm}:${ss}`;
+  };
 
   const showAlert = (msg: string) => {
     setAlertMessage(msg);
@@ -257,7 +278,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
     }
   }, []);
 
-  const handlePreSubmitCheck = () => {
+  const handlePreSubmitCheck = async () => {
     if (!purpose || !destinationCity || !destinationPlace || !departure || !estReturn) {
       const errMsg = "Tujuan perjalanan, kota tujuan, detail lokasi tujuan, waktu keberangkatan, dan estimasi waktu kembali wajib diisi.";
       setFormError(errMsg);
@@ -329,7 +350,34 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       return;
     }
 
+    const realPassengers = validPassengers.filter(p => !p.name.toLowerCase().includes("tanpa penumpang"));
+    const passengerNames = realPassengers.map(p => p.name.trim().toLowerCase());
+    if (passengerNames.some((val, i) => passengerNames.indexOf(val) !== i)) {
+      const errMsg = "Nama penumpang tidak boleh diduplikasi dalam satu pengajuan.";
+      setFormError(errMsg);
+      showAlert(errMsg);
+      return;
+    }
+
     setFormError("");
+    setCheckingAvailability(true);
+    try {
+      const availability = await requestService.checkAvailability({
+        start_time: formatDateTimeForBackend(departure),
+        end_time: estReturn ? formatDateTimeForBackend(estReturn) : null,
+        itineraries: itineraries.length > 0 ? itineraries : undefined,
+      });
+
+      if (availability?.is_full) {
+        setFullSlotModal({ open: true, data: availability });
+        return;
+      }
+    } catch (err) {
+      console.warn("Availability check skipped due to error:", err);
+    } finally {
+      setCheckingAvailability(false);
+    }
+
     setIsConfirmOpen(true);
   };
 
@@ -368,23 +416,9 @@ export default function CreateRequestPage({ onNavigate }: Props) {
     }
 
     setIsConfirmOpen(false);
+    setFullSlotModal({ open: false, data: null });
     setSubmitting(true);
     try {
-      const formatDateTimeForBackend = (dtStr: string): string => {
-        if (!dtStr) return '';
-        const d = new Date(dtStr);
-        if (isNaN(d.getTime())) {
-          return dtStr.includes('T') ? dtStr.replace('T', ' ').substring(0, 19) : dtStr;
-        }
-        const YYYY = d.getFullYear();
-        const MM = String(d.getMonth() + 1).padStart(2, '0');
-        const DD = String(d.getDate()).padStart(2, '0');
-        const hh = String(d.getHours()).padStart(2, '0');
-        const mm = String(d.getMinutes()).padStart(2, '0');
-        const ss = String(d.getSeconds()).padStart(2, '0');
-        return `${YYYY}-${MM}-${DD} ${hh}:${mm}:${ss}`;
-      };
-
       const formattedStartTime = formatDateTimeForBackend(departure);
       const formattedEndTime = estReturn ? formatDateTimeForBackend(estReturn) : null;
 
@@ -583,8 +617,8 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                     <label className="block text-[12px] font-semibold text-[#475569] mb-1.5">
                       Waktu Keberangkatan <span className="text-red-500">*</span>
                     </label>
-                    <div className="grid grid-cols-5 gap-2">
-                      <div className="col-span-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                      <div className="sm:col-span-3 min-w-0">
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tanggal (DD-MM-YYYY)</label>
                         <input
                           type="date"
@@ -593,7 +627,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                           className="w-full h-10 px-2.5 border border-[#e2e8f0] rounded-xl text-[12.5px] text-[#0f172a] bg-white focus:outline-none focus:ring-2 focus:ring-[#00236f]/20 transition-all"
                         />
                       </div>
-                      <div className="col-span-2">
+                      <div className="sm:col-span-2 min-w-0">
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jam (24 Jam)</label>
                         <TimeInput24
                           value={departureTime}
@@ -617,8 +651,8 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                     <label className="block text-[12px] font-semibold text-[#475569] mb-1.5">
                       Estimasi Waktu Kembali <span className="text-red-500">*</span>
                     </label>
-                    <div className="grid grid-cols-5 gap-2">
-                      <div className="col-span-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                      <div className="sm:col-span-3 min-w-0">
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tanggal (DD-MM-YYYY)</label>
                         <input
                           type="date"
@@ -627,7 +661,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                           className="w-full h-10 px-2.5 border border-[#e2e8f0] rounded-xl text-[12.5px] text-[#0f172a] bg-white focus:outline-none focus:ring-2 focus:ring-[#00236f]/20 transition-all"
                         />
                       </div>
-                      <div className="col-span-2">
+                      <div className="sm:col-span-2 min-w-0">
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jam (24 Jam)</label>
                         <TimeInput24
                           value={returnTime}
@@ -694,7 +728,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                           <div className="font-bold text-slate-700 text-[11.5px]">
                             Jadwal / Sesi 1
                           </div>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="flex flex-col sm:grid sm:grid-cols-12 gap-2">
                             <TimeInput24
                               value={it.morning_time}
                               onChange={val => {
@@ -702,7 +736,8 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                               }}
                               placeholder="08:00"
                               align="left"
-                              className="col-span-1 h-8 px-2 border border-slate-200 rounded-md text-[11.5px] bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              wrapperClassName="sm:col-span-4"
+                              className="w-full min-w-0 h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                             <input
                               type="text"
@@ -712,7 +747,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                                 setItineraries(prev => prev.map((item, i) => i === idx ? { ...item, morning_destination: val } : item));
                               }}
                               placeholder="Tujuan 1 (misal: Pabrik / Site)"
-                              className="col-span-2 h-8 px-2 border border-slate-200 rounded-md text-[11.5px] bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="sm:col-span-8 w-full min-w-0 h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                           </div>
                         </div>
@@ -721,7 +756,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                           <div className="font-bold text-slate-700 text-[11.5px]">
                             Jadwal / Sesi 2
                           </div>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="flex flex-col sm:grid sm:grid-cols-12 gap-2">
                             <TimeInput24
                               value={it.afternoon_time}
                               onChange={val => {
@@ -729,7 +764,8 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                               }}
                               placeholder="16:00"
                               align="left"
-                              className="col-span-1 h-8 px-2 border border-slate-200 rounded-md text-[11.5px] bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              wrapperClassName="sm:col-span-4"
+                              className="w-full min-w-0 h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                             <input
                               type="text"
@@ -739,7 +775,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                                 setItineraries(prev => prev.map((item, i) => i === idx ? { ...item, afternoon_destination: val } : item));
                               }}
                               placeholder="Tujuan 2 (misal: Hotel / Bandara)"
-                              className="col-span-2 h-8 px-2 border border-slate-200 rounded-md text-[11.5px] bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="sm:col-span-8 w-full min-w-0 h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                           </div>
                         </div>
@@ -958,14 +994,14 @@ export default function CreateRequestPage({ onNavigate }: Props) {
               <button
                 data-guide="submit-request"
                 onClick={handlePreSubmitCheck}
-                disabled={!purpose || !destinationCity || !destinationPlace || !departure || submitting || submitted}
+                disabled={!purpose || !destinationCity || !destinationPlace || !departure || checkingAvailability || submitting || submitted}
                 className={`h-10 px-6 rounded-xl text-[13px] font-bold transition-all active:scale-95 shadow-sm ${
                   submitted ? "bg-[#1a6e3c] text-white" :
-                  submitting ? "bg-[#0f2a5e]/70 text-white cursor-wait" :
+                  (submitting || checkingAvailability) ? "bg-[#0f2a5e]/70 text-white cursor-wait" :
                   "bg-[#0f2a5e] hover:bg-[#1e3a8a] text-white disabled:opacity-40"
                 }`}
               >
-                {submitted ? "✓ Terkirim!" : submitting ? "Mengirimkan..." : "Kirim Permohonan"}
+                {submitted ? "✓ Terkirim!" : submitting ? "Mengirimkan..." : checkingAvailability ? "Memeriksa Jadwal..." : "Kirim Permohonan"}
               </button>
             </div>
 
@@ -973,8 +1009,8 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       </div>
 
       {isConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadein p-4">
-          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-lg shadow-2xl relative animate-fadein">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadein p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-lg shadow-2xl relative animate-fadein my-auto">
             <button
               onClick={() => setIsConfirmOpen(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -1083,8 +1119,21 @@ export default function CreateRequestPage({ onNavigate }: Props) {
           </div>
         </div>
       )}
+      <FullSlotWarningModal
+        isOpen={fullSlotModal.open}
+        availability={fullSlotModal.data}
+        submitting={submitting}
+        summary={{
+          purpose,
+          destination: `${destinationCity} — ${destinationPlace}`,
+          schedule: `${departure ? formatDateTime(departure) : "-"} s/d ${estReturn ? formatDateTime(estReturn) : "-"}`,
+          passengerCount: passengers.filter(p => p.name.trim() !== "").length,
+        }}
+        onCancel={() => setFullSlotModal({ open: false, data: null })}
+        onConfirm={handleSubmit}
+      />
       {alertOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadein p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs animate-fadein p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 w-full max-w-md shadow-2xl relative animate-scaleup text-center">
             <div className="w-14 h-14 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Icon name="error" className="text-3xl" />
