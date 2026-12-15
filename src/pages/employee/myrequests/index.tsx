@@ -1260,7 +1260,7 @@ export default function MyRequestsPage() {
                             <div className="text-[10px] font-bold uppercase tracking-wider text-[#94a3b8] mb-1">Catatan</div>
                             <div className="font-semibold text-[#0f172a] truncate" title={r.notes}>{r.notes || "-"}</div>
                           </div>
-                          <div className="col-span-3">
+                          <div className="col-span-2 sm:col-span-3 min-w-0">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-[#94a3b8] mb-1">Dokumen Terlampir</div>
                             <div className="flex flex-wrap gap-2 mt-1">
                               {(() => {

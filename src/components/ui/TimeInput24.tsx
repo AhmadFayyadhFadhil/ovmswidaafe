@@ -7,6 +7,7 @@ export interface TimeInput24Props {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  wrapperClassName?: string;
   id?: string;
   name?: string;
   required?: boolean;
@@ -19,6 +20,7 @@ export function TimeInput24({
   placeholder = "--:--",
   disabled = false,
   className = "",
+  wrapperClassName = "",
   id,
   name,
   required = false,
@@ -181,8 +183,8 @@ export function TimeInput24({
   const presets = ["07:30", "08:00", "09:00", "12:00", "13:00", "16:00", "17:00"];
 
   return (
-    <div className="relative w-full" ref={containerRef}>
-      <div className="relative flex items-center">
+    <div className={`relative w-full min-w-0 ${wrapperClassName}`} ref={containerRef}>
+      <div className="relative flex items-center w-full min-w-0">
         <input
           type="text"
           inputMode="numeric"
@@ -195,7 +197,7 @@ export function TimeInput24({
           onChange={handleInputChange}
           onBlur={handleBlur}
           maxLength={5}
-          className={`pr-8 ${className}`}
+          className={`w-full min-w-0 pr-8 ${className}`}
         />
 
         <button

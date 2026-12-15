@@ -883,94 +883,96 @@ export default function SystemSettingsView({ onNavigate }: { onNavigate?: (p: st
                     </div>
 
                     {/* Table */}
-                    <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
-                      <div className="bg-slate-50 px-4 py-2.5 grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <div className="col-span-1">#</div>
-                        <div className="col-span-7">Nama Keperluan / Purpose</div>
-                        <div className="col-span-2 text-center">Status</div>
-                        <div className="col-span-2 text-right">Aksi</div>
-                      </div>
-
-                      {purposes.length === 0 ? (
-                        <div className="p-4 text-center text-slate-400 italic text-[12.5px]">
-                          Belum ada Master Data Purpose.
+                    <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                      <div className="min-w-[520px] divide-y divide-slate-100">
+                        <div className="bg-slate-50 px-4 py-2.5 grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          <div className="col-span-1">#</div>
+                          <div className="col-span-7">Nama Keperluan / Purpose</div>
+                          <div className="col-span-2 text-center">Status</div>
+                          <div className="col-span-2 text-right">Aksi</div>
                         </div>
-                      ) : (
-                        purposes.map((p, idx) => {
-                          const isEdit = editingPurpose?.id === p.id;
-                          return (
-                            <div
-                              key={p.id}
-                              className="px-4 py-2.5 grid grid-cols-12 items-center text-[12.5px] hover:bg-slate-50/50"
-                            >
-                              <div className="col-span-1 font-mono font-bold text-slate-400">
-                                {idx + 1}
+
+                        {purposes.length === 0 ? (
+                          <div className="p-4 text-center text-slate-400 italic text-[12.5px]">
+                            Belum ada Master Data Purpose.
+                          </div>
+                        ) : (
+                          purposes.map((p, idx) => {
+                            const isEdit = editingPurpose?.id === p.id;
+                            return (
+                              <div
+                                key={p.id}
+                                className="px-4 py-2.5 grid grid-cols-12 items-center text-[12.5px] hover:bg-slate-50/50"
+                              >
+                                <div className="col-span-1 font-mono font-bold text-slate-400">
+                                  {idx + 1}
+                                </div>
+                                <div className="col-span-7 font-medium text-slate-800 pr-2">
+                                  {isEdit ? (
+                                    <input
+                                      value={editingPurpose.name}
+                                      onChange={(e) =>
+                                        setEditingPurpose({ ...editingPurpose, name: e.target.value })
+                                      }
+                                      className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
+                                    />
+                                  ) : (
+                                    p.name
+                                  )}
+                                </div>
+                                <div className="col-span-2 text-center">
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${
+                                      p.is_active
+                                        ? "bg-green-100 text-green-700"
+                                        : "bg-slate-100 text-slate-500"
+                                    }`}
+                                  >
+                                    {p.is_active ? "Aktif" : "Non-Aktif"}
+                                  </span>
+                                </div>
+                                <div className="col-span-2 flex items-center justify-end gap-1.5">
+                                  {isEdit ? (
+                                    <>
+                                      <button
+                                        onClick={handleUpdatePurpose}
+                                        className="p-1 text-green-600 hover:text-green-800 cursor-pointer"
+                                        title="Simpan"
+                                      >
+                                        <Icon name="check" className="text-lg" />
+                                      </button>
+                                      <button
+                                        onClick={() => setEditingPurpose(null)}
+                                        className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                        title="Batal"
+                                      >
+                                        <Icon name="close" className="text-lg" />
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() => setEditingPurpose(p)}
+                                        className="p-1 text-blue-600 hover:text-blue-800 cursor-pointer"
+                                        title="Edit"
+                                      >
+                                        <Icon name="edit" className="text-base" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeletePurpose(p.id)}
+                                        className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
+                                        title="Hapus"
+                                      >
+                                        <Icon name="delete" className="text-base" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
                               </div>
-                              <div className="col-span-7 font-medium text-slate-800">
-                                {isEdit ? (
-                                  <input
-                                    value={editingPurpose.name}
-                                    onChange={(e) =>
-                                      setEditingPurpose({ ...editingPurpose, name: e.target.value })
-                                    }
-                                    className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
-                                  />
-                                ) : (
-                                  p.name
-                                )}
-                              </div>
-                              <div className="col-span-2 text-center">
-                                <span
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                    p.is_active
-                                      ? "bg-green-100 text-green-700"
-                                      : "bg-slate-100 text-slate-500"
-                                  }`}
-                                >
-                                  {p.is_active ? "Aktif" : "Non-Aktif"}
-                                </span>
-                              </div>
-                              <div className="col-span-2 flex items-center justify-end gap-1.5">
-                                {isEdit ? (
-                                  <>
-                                    <button
-                                      onClick={handleUpdatePurpose}
-                                      className="p-1 text-green-600 hover:text-green-800 cursor-pointer"
-                                      title="Simpan"
-                                    >
-                                      <Icon name="check" className="text-lg" />
-                                    </button>
-                                    <button
-                                      onClick={() => setEditingPurpose(null)}
-                                      className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                                      title="Batal"
-                                    >
-                                      <Icon name="close" className="text-lg" />
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      onClick={() => setEditingPurpose(p)}
-                                      className="p-1 text-blue-600 hover:text-blue-800 cursor-pointer"
-                                      title="Edit"
-                                    >
-                                      <Icon name="edit" className="text-base" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeletePurpose(p.id)}
-                                      className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
-                                      title="Hapus"
-                                    >
-                                      <Icon name="delete" className="text-base" />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
+                            );
+                          })
+                        )}
+                      </div>
                     </div>
                   </div>
                 </SectionCard>
@@ -1020,105 +1022,107 @@ export default function SystemSettingsView({ onNavigate }: { onNavigate?: (p: st
                     </div>
 
                     {/* Table */}
-                    <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 max-h-96 overflow-y-auto">
-                      <div className="bg-slate-50 px-4 py-2.5 grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 z-10">
-                        <div className="col-span-1">#</div>
-                        <div className="col-span-5">Nama Kota / Kabupaten</div>
-                        <div className="col-span-4">Provinsi</div>
-                        <div className="col-span-2 text-right">Aksi</div>
+                    <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-96 overflow-y-auto">
+                      <div className="min-w-[520px] divide-y divide-slate-100">
+                        <div className="bg-slate-50 px-4 py-2.5 grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 z-10">
+                          <div className="col-span-1">#</div>
+                          <div className="col-span-5">Nama Kota / Kabupaten</div>
+                          <div className="col-span-4">Provinsi</div>
+                          <div className="col-span-2 text-right">Aksi</div>
+                        </div>
+
+                        {(() => {
+                          const filtered = cities.filter(c => 
+                            c.name.toLowerCase().includes(citySearchTerm.toLowerCase()) || 
+                            (c.province && c.province.toLowerCase().includes(citySearchTerm.toLowerCase()))
+                          );
+
+                          if (filtered.length === 0) {
+                            return (
+                              <div className="p-4 text-center text-slate-400 italic text-[12.5px]">
+                                Tidak ada kota yang cocok.
+                              </div>
+                            );
+                          }
+
+                          return filtered.map((c, idx) => {
+                            const isEdit = editingCity?.id === c.id;
+                            return (
+                              <div
+                                key={c.id}
+                                className="px-4 py-2.5 grid grid-cols-12 items-center text-[12.5px] hover:bg-slate-50/50"
+                              >
+                                <div className="col-span-1 font-mono font-bold text-slate-400">
+                                  {idx + 1}
+                                </div>
+                                <div className="col-span-5 font-bold text-slate-800 pr-2">
+                                  {isEdit ? (
+                                    <input
+                                      value={editingCity.name}
+                                      onChange={(e) =>
+                                        setEditingCity({ ...editingCity, name: e.target.value })
+                                      }
+                                      className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
+                                    />
+                                  ) : (
+                                    c.name
+                                  )}
+                                </div>
+                                <div className="col-span-4 text-slate-600 pr-2">
+                                  {isEdit ? (
+                                    <input
+                                      value={editingCity.province || ""}
+                                      onChange={(e) =>
+                                        setEditingCity({ ...editingCity, province: e.target.value })
+                                      }
+                                      className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
+                                    />
+                                  ) : (
+                                    c.province || "-"
+                                  )}
+                                </div>
+                                <div className="col-span-2 flex items-center justify-end gap-1.5">
+                                  {isEdit ? (
+                                    <>
+                                      <button
+                                        onClick={handleUpdateCity}
+                                        className="p-1 text-green-600 hover:text-green-800 cursor-pointer"
+                                        title="Simpan"
+                                      >
+                                        <Icon name="check" className="text-lg" />
+                                      </button>
+                                      <button
+                                        onClick={() => setEditingCity(null)}
+                                        className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                        title="Batal"
+                                      >
+                                        <Icon name="close" className="text-lg" />
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() => setEditingCity(c)}
+                                        className="p-1 text-blue-600 hover:text-blue-800 cursor-pointer"
+                                        title="Edit"
+                                      >
+                                        <Icon name="edit" className="text-base" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteCity(c.id)}
+                                        className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
+                                        title="Hapus"
+                                      >
+                                        <Icon name="delete" className="text-base" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          });
+                        })()}
                       </div>
-
-                      {(() => {
-                        const filtered = cities.filter(c => 
-                          c.name.toLowerCase().includes(citySearchTerm.toLowerCase()) || 
-                          (c.province && c.province.toLowerCase().includes(citySearchTerm.toLowerCase()))
-                        );
-
-                        if (filtered.length === 0) {
-                          return (
-                            <div className="p-4 text-center text-slate-400 italic text-[12.5px]">
-                              Tidak ada kota yang cocok.
-                            </div>
-                          );
-                        }
-
-                        return filtered.map((c, idx) => {
-                          const isEdit = editingCity?.id === c.id;
-                          return (
-                            <div
-                              key={c.id}
-                              className="px-4 py-2.5 grid grid-cols-12 items-center text-[12.5px] hover:bg-slate-50/50"
-                            >
-                              <div className="col-span-1 font-mono font-bold text-slate-400">
-                                {idx + 1}
-                              </div>
-                              <div className="col-span-5 font-bold text-slate-800">
-                                {isEdit ? (
-                                  <input
-                                    value={editingCity.name}
-                                    onChange={(e) =>
-                                      setEditingCity({ ...editingCity, name: e.target.value })
-                                    }
-                                    className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
-                                  />
-                                ) : (
-                                  c.name
-                                )}
-                              </div>
-                              <div className="col-span-4 text-slate-600">
-                                {isEdit ? (
-                                  <input
-                                    value={editingCity.province || ""}
-                                    onChange={(e) =>
-                                      setEditingCity({ ...editingCity, province: e.target.value })
-                                    }
-                                    className="w-full px-2 py-1 border border-blue-400 rounded-lg text-[12.5px]"
-                                  />
-                                ) : (
-                                  c.province || "-"
-                                )}
-                              </div>
-                              <div className="col-span-2 flex items-center justify-end gap-1.5">
-                                {isEdit ? (
-                                  <>
-                                    <button
-                                      onClick={handleUpdateCity}
-                                      className="p-1 text-green-600 hover:text-green-800 cursor-pointer"
-                                      title="Simpan"
-                                    >
-                                      <Icon name="check" className="text-lg" />
-                                    </button>
-                                    <button
-                                      onClick={() => setEditingCity(null)}
-                                      className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                                      title="Batal"
-                                    >
-                                      <Icon name="close" className="text-lg" />
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      onClick={() => setEditingCity(c)}
-                                      className="p-1 text-blue-600 hover:text-blue-800 cursor-pointer"
-                                      title="Edit"
-                                    >
-                                      <Icon name="edit" className="text-base" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeleteCity(c.id)}
-                                      className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
-                                      title="Hapus"
-                                    >
-                                      <Icon name="delete" className="text-base" />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        });
-                      })()}
                     </div>
                   </div>
                 </SectionCard>

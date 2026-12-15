@@ -4,6 +4,21 @@ import type { ApiResponse } from '../../types/api';
 import { ENDPOINTS } from '../../constants/endpoints';
 import { formatDate } from '../../utils/formatDate';
 
+export interface SlotAvailabilityResult {
+  is_full: boolean;
+  vehicle_full: boolean;
+  driver_full: boolean;
+  total_vehicles: number;
+  used_vehicles: number;
+  available_vehicles: number;
+  total_drivers: number;
+  used_drivers: number;
+  available_drivers: number;
+  conflicting_requests_count: number;
+  window_label: string;
+  message: string;
+}
+
 function mapStatus(backendStatus: string): "APPROVED" | "PENDING" | "ONGOING" | "COMPLETED" | "REJECTED" | "CANCELLED" {
   switch (backendStatus) {
     case 'completed':
@@ -518,6 +533,10 @@ export const requestService = {
       data: Array.isArray(res.data?.data) ? res.data.data.map(mapRequestFromBackend) : [],
       message: res.data?.message
     };
+  },
+  checkAvailability: async (payload: { start_time: string; end_time?: string | null; itineraries?: any[] }): Promise<SlotAvailabilityResult> => {
+    const res = await apiClient.post<any>(`${ENDPOINTS.REQUESTS}/check-availability`, payload);
+    return res.data?.data;
   },
 };
 
