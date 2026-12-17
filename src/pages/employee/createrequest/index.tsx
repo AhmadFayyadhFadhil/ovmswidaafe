@@ -291,7 +291,9 @@ export default function CreateRequestPage({ onNavigate }: Props) {
     const diffHours = (depDate.getTime() - now.getTime()) / (1000 * 60 * 60);
 
     const userRole = (user?.role || "").toLowerCase();
-    const userEmail = (user?.email || "").toLowerCase();
+    const userEmail = (user?.email || "").trim().toLowerCase();
+    const userName = (user?.name || "").trim().toLowerCase();
+    const userNik = String(user?.nik || "").trim().toLowerCase();
     const userRoles = Array.isArray(user?.roles) ? user.roles.map(r => String(r).toLowerCase()) : [];
     const isPrivilegedUser = 
       userRole === "gahrd" || 
@@ -308,7 +310,12 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       userRoles.includes("driver coordinator") ||
       userEmail.includes("gateam") || 
       userEmail.includes("melodi") || 
-      userEmail.includes("winaryo");
+      userEmail.includes("winaryo") ||
+      userEmail === "denny@widatra.com" ||
+      userEmail.includes("herlambang") ||
+      userNik === "0879" ||
+      userName.includes("denny herlambang") ||
+      userName.includes("deny herlambang");
 
     if (!isPrivilegedUser && diffHours < minLeadTimeHours) {
       const earliestAllowed = new Date(now.getTime() + minLeadTimeHours * 60 * 60 * 1000);
