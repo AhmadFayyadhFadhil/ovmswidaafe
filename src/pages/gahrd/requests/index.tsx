@@ -10,6 +10,7 @@ import { useAuthContext } from "@/auth/authContext";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { GaTeamApproverMasterModal } from "@/components/ui/GaTeamApproverMasterModal";
 import { TimeInput24 } from "@/components/ui/TimeInput24";
+import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
 import { apiClient } from "@/services/api/api";
 
 const formatNumberIndonesian = (value: string | number) => {
@@ -1428,10 +1429,36 @@ export default function GAHRDRequestsPage() {
                     {/* Actions */}
                     <div className="px-6 pb-5 pt-3 border-t border-[#f8fafc] flex flex-wrap items-center justify-end gap-2">
                       {isPendingDeptHead && (
-                        <span className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 text-[11.5px] font-bold rounded-xl flex items-center gap-1.5">
-                          <Icon name="hourglass_empty" className="text-[15px]" />
-                          Menunggu Persetujuan Dep Head
-                        </span>
+                        <>
+                          <span className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 text-[11.5px] font-bold rounded-xl flex items-center gap-1.5">
+                            <Icon name="hourglass_empty" className="text-[15px]" />
+                            Menunggu Persetujuan Dep Head
+                          </span>
+                          <a
+                            href={buildApproverWaUrl(req)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-3.5 h-9 bg-[#25D366] hover:bg-[#20bd5a] text-white text-[12px] font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                            title="Forward link persetujuan ke WhatsApp Kepala Departemen"
+                          >
+                            <Icon name="chat" className="text-[15px]" />
+                            Ingatkan Kadep (WA)
+                          </a>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigator.clipboard?.writeText(buildApproverApprovalLink(req.id));
+                              alert(`Link persetujuan untuk #REQ-${req.id} berhasil disalin!`);
+                            }}
+                            className="px-3 h-9 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[12px] font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            title="Salin link persetujuan Kadep"
+                          >
+                            <Icon name="content_copy" className="text-[14px]" />
+                            Salin Link
+                          </button>
+                        </>
                       )}
 
                       {isApprovedDept && !isCoordinator && isGAOrAdmin && (

@@ -181,6 +181,8 @@ export function mapRequestFromBackend(r: any): FleetRequest {
     // data tambahan alur persetujuan:
     canApprove: !!r.can_approve,
     canReject: !!r.can_reject,
+    dept_head_name: r.dept_head_name || null,
+    dept_head_phone: r.dept_head_phone || null,
     rawStatus: r.status,
     approvals: r.approvals || [],
     qr_code_token: r.qr_code_token || '',

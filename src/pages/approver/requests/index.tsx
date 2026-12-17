@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Layout } from '@/components/layout/RoleLayout';
 import { PriorityBadge } from '@/components/layout/PriorityBadge';
 import { useApi } from '@/hooks/useApi';
@@ -295,6 +295,8 @@ export default function ApprovalManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<FleetRequest | null>(null);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+  const autoOpenedRef = useRef(false);
   const [rejectModal, setRejectModal] = useState<{ isOpen: boolean; requestId: string | null; reason: string }>({
     isOpen: false,
     requestId: null,
@@ -364,17 +366,40 @@ export default function ApprovalManagement() {
 
   // Auto-open request detail if ?open_request=X or ?req_id=X is present in URL
   useEffect(() => {
+    if (loading || autoOpenedRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const targetId = params.get('open_request') || params.get('req_id') || params.get('id');
-    if (targetId && requestsList.length > 0) {
-      const found = requestsList.find(r => String(r.id) === String(targetId));
-      if (found) {
-        setSelectedRequest(found);
-        setDetailModalOpen(true);
-        setActiveCardId(found.id);
+    if (!targetId) return;
+
+    autoOpenedRef.current = true;
+    const found = requestsList.find(r => String(r.id) === String(targetId));
+    if (found) {
+      setSelectedRequest(found);
+      setDetailModalOpen(true);
+      setActiveCardId(found.id);
+      if (found.rawStatus && !["submitted", "approved_department", "assigned_by_ga"].includes(found.rawStatus)) {
+        setDeepLinkNotice(`Permohonan #REQ-${found.id} sudah berstatus "${getStageLabel(found.rawStatus)}" dan tidak memerlukan persetujuan ulang.`);
       }
+      return;
     }
-  }, [requestsList]);
+
+    // Fallback: fetch directly by ID in case the request is outside default page/filter
+    requestService.getById(String(targetId))
+      .then((res) => {
+        if (res?.data) {
+          setSelectedRequest(res.data);
+          setDetailModalOpen(true);
+          if (res.data.rawStatus && !["submitted", "approved_department", "assigned_by_ga"].includes(res.data.rawStatus)) {
+            setDeepLinkNotice(`Permohonan #REQ-${res.data.id} sudah berstatus "${getStageLabel(res.data.rawStatus)}" dan tidak memerlukan persetujuan ulang.`);
+          }
+        } else {
+          setDeepLinkNotice(`Permohonan #REQ-${targetId} tidak ditemukan atau bukan wewenang departemen Anda.`);
+        }
+      })
+      .catch(() => {
+        setDeepLinkNotice(`Permohonan #REQ-${targetId} tidak ditemukan, sudah dibatalkan, atau bukan wewenang departemen Anda.`);
+      });
+  }, [loading, requestsList]);
 
   // Auto-set the first mapped request as active if none is selected
   useEffect(() => {
@@ -462,6 +487,22 @@ export default function ApprovalManagement() {
       onSearchChange={setSearch}
     >
       <div className="p-4 sm:p-8 bg-[#f8f9ff] min-h-screen">
+        {deepLinkNotice && (
+          <div className="mb-5 p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-3 text-amber-900 text-xs font-semibold shadow-2xs">
+            <div className="flex items-center gap-2.5">
+              <Icon name="info" className="text-[18px] text-amber-600 shrink-0" />
+              <span>{deepLinkNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDeepLinkNotice(null)}
+              className="text-amber-700 hover:text-amber-900 p-1 cursor-pointer"
+              title="Tutup"
+            >
+              <Icon name="close" className="text-base" />
+            </button>
+          </div>
+        )}
         {/* Page header */}
         <div data-guide="approver-requests-list" className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-4">
           <div>

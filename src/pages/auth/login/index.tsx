@@ -137,9 +137,17 @@ export default function LoginPage() {
       const redirectUrl = params.get("redirect");
 
       if (redirectUrl) {
-        // Validate if the newly logged-in user role is allowed to access the redirectUrl
-        const mockUser = { id: "1", name: "", email: "", role: userRole };
-        const accessCheck = canAccessRoute(mockUser as any, redirectUrl);
+        // Validate if the newly logged-in user (including multi-roles & is_department_head) can access redirectUrl
+        let loggedInUser: any = { id: "1", name: "", email: "", role: userRole };
+        try {
+          const storedUser = localStorage.getItem("auth_user");
+          if (storedUser) {
+            loggedInUser = JSON.parse(storedUser);
+          }
+        } catch {
+          // fallback to minimal role object
+        }
+        const accessCheck = canAccessRoute(loggedInUser, redirectUrl);
         if (accessCheck === "allowed") {
           window.location.href = redirectUrl;
         } else {
