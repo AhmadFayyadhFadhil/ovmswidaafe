@@ -73,6 +73,8 @@ export interface FleetRequest {
   priority: "HIGH" | "URGENT" | "NORMAL" | "LOW";
   canApprove?: boolean;
   canReject?: boolean;
+  dept_head_name?: string | null;
+  dept_head_phone?: string | null;
   rawStatus?: string;
   is_external?: boolean;
   approvals?: any[];

@@ -7,6 +7,12 @@ import { useApi } from "@/hooks/useApi";
 import { requestService } from "@/services/modules/requestService";
 import { useAuthContext } from "@/auth/authContext";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import {
+  buildApproverApprovalLink,
+  buildApproverWaUrl,
+  buildDriverWaUrl,
+  normalizeWhatsAppPhone,
+} from "@/utils/whatsappHelper";
 
 interface StepState { 
   done: boolean; 
@@ -292,6 +298,7 @@ export default function MyRequestsPage() {
   const autoExpandedRef = useRef<boolean>(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [zoomedQrUrl, setZoomedQrUrl] = useState<string | null>(null);
+  const [copiedReqId, setCopiedReqId] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<any | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -879,6 +886,47 @@ export default function MyRequestsPage() {
                         ))}
                       </div>
                     </div>
+
+                    {r.rawStatus === "submitted" && (
+                      <div
+                        className="mt-3 px-3.5 py-2.5 bg-emerald-50/70 border border-emerald-200/90 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center gap-2 text-[11.5px] text-emerald-950 font-semibold min-w-0">
+                          <Icon name="mark_chat_unread" className="text-[16px] text-emerald-700 shrink-0" />
+                          <span className="leading-snug">
+                            Menunggu ACC Kepala Departemen
+                            {r.dept_head_name ? <strong> ({r.dept_head_name})</strong> : ""} — bisa kirim link approval ke WA pribadi beliau.
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const url = buildApproverApprovalLink(r.id);
+                              navigator.clipboard?.writeText(url);
+                              setCopiedReqId(String(r.id));
+                              setTimeout(() => setCopiedReqId((curr) => (curr === String(r.id) ? null : curr)), 2000);
+                            }}
+                            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-[11.5px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                            title="Salin link halaman persetujuan"
+                          >
+                            <Icon name={copiedReqId === String(r.id) ? "check" : "content_copy"} className="text-[14px] text-slate-600" />
+                            <span>{copiedReqId === String(r.id) ? "Link Disalin" : "Salin Link"}</span>
+                          </button>
+                          <a
+                            href={buildApproverWaUrl(r)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-8 px-3.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-lg text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                            title="Buka WhatsApp dengan pesan & link persetujuan siap kirim"
+                          >
+                            <Icon name="chat" className="text-[15px]" />
+                            <span>Ingatkan Kadep via WA</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Expanded detail */}
                     {isExpanded && (
@@ -1699,7 +1747,7 @@ export default function MyRequestsPage() {
                 if (Array.isArray(req.itineraries) && req.itineraries.length > 0) {
                   req.itineraries.forEach((it: any, idx: number) => {
                     const name = it.driver_name || req.driverName || `Driver Hari ke-${idx + 1}`;
-                    const phone = it.driver_phone || req.driver?.phone || "081234567890";
+                    const phone = it.driver_phone || req.driver?.phone || "";
                     const email = it.driver_email || req.driver?.email || `${name.toLowerCase().replace(/\s+/g, '')}@widatra.com`;
                     driverCards.push({
                       title: `Driver Hari ke-${idx + 1}`,
@@ -1712,7 +1760,7 @@ export default function MyRequestsPage() {
                   const rawName = req.driverName || req.driver?.name || "Driver Utama";
                   const names = rawName.includes(',') ? rawName.split(',').map((s: string) => s.trim()) : [rawName];
                   names.forEach((name: string, idx: number) => {
-                    const phone = req.driver?.phone || (idx === 0 ? "081234567890" : "081398765432");
+                    const phone = req.driver?.phone || "";
                     const email = req.driver?.email || `${name.toLowerCase().replace(/\s+/g, '')}@widatra.com`;
                     driverCards.push({
                       title: names.length > 1 ? `Driver ${idx + 1}` : "Driver Pengemudi",
@@ -1724,18 +1772,15 @@ export default function MyRequestsPage() {
                 }
 
                 return driverCards.map((card, idx) => {
-                  const digits = card.phone.replace(/\D/g, '');
-                  let formattedPhone = card.phone;
-                  if (digits.startsWith('62')) {
-                    formattedPhone = '0' + digits.slice(2);
-                  } else if (digits.startsWith('0')) {
-                    formattedPhone = digits;
-                  } else if (digits.length > 0) {
-                    formattedPhone = '0' + digits;
-                  }
-                  
-                  const waNumber = digits.startsWith('62') ? digits : digits.startsWith('0') ? `62${digits.slice(1)}` : `62${digits}`;
-                  const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(`Halo ${card.name}, saya pemohon dari permohonan kendaraan #${req.id} PT Widatra Bhakti.`)}`;
+                  const parsedPhone = normalizeWhatsAppPhone(card.phone);
+                  const formattedPhone = parsedPhone ? parsedPhone.display : "Nomor WA belum terdaftar";
+                  const waLink = buildDriverWaUrl({
+                    name: card.name,
+                    phone: card.phone,
+                    requestId: req.id,
+                    destination: req.destination,
+                    schedule: `${req.date || ""} ${req.time ? req.time + " WIB" : ""}`.trim(),
+                  });
                   const initials = card.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
                   return (

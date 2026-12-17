@@ -6,6 +6,7 @@ import { useAuthContext } from "@/auth/authContext";
 import { exportRequestPDF } from "@/utils/exportHelper";
 import { requestService } from "@/services/modules/requestService";
 import { ConfirmModal } from "./ConfirmModal";
+import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
 
 interface RequestDetailModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export function RequestDetailModal({
   const [isApproving, setIsApproving] = useState(false);
   const [localStartKm, setLocalStartKm] = useState<number | null>(null);
   const [startKmInput, setStartKmInput] = useState<string>("");
+  const [linkCopied, setLinkCopied] = useState(false);
   const [isSavingStartKm, setIsSavingStartKm] = useState(false);
   const [isEditingStartKm, setIsEditingStartKm] = useState(false);
   const [alertModal, setAlertModal] = useState<{
@@ -277,6 +279,48 @@ export function RequestDetailModal({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Forward WA Reminder Banner (when waiting Dept Head and viewer is not acting inside Approve modal) */}
+          {rawStatus === "submitted" && !isApproverEligible && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-950 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Icon name="chat" className="text-[19px]" />
+                </div>
+                <div className="text-xs min-w-0">
+                  <div className="font-bold text-[13px]">
+                    Menunggu ACC Kepala Departemen{request.dept_head_name ? ` (${request.dept_head_name})` : ""}
+                  </div>
+                  <div className="text-emerald-800/80 font-medium mt-0.5">
+                    Butuh respon cepat? Teruskan link persetujuan ini langsung ke WhatsApp pribadi beliau.
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(buildApproverApprovalLink(request.id));
+                    setLinkCopied(true);
+                    setTimeout(() => setLinkCopied(false), 2000);
+                  }}
+                  className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-emerald-200 rounded-xl text-[12px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Icon name={linkCopied ? "check" : "content_copy"} className="text-[15px]" />
+                  {linkCopied ? "Link Disalin" : "Salin Link"}
+                </button>
+                <a
+                  href={buildApproverWaUrl(request)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-9 px-4 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl text-[12px] font-extrabold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <Icon name="chat" className="text-[15px]" />
+                  Kirim Link via WA
+                </a>
+              </div>
+            </div>
+          )}
+
           {/* Review Banner for Approver */}
           {isApproverEligible && onApprove && (
             <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl flex items-center gap-3.5 text-blue-900 shadow-2xs">
