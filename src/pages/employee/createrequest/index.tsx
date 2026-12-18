@@ -296,18 +296,25 @@ export default function CreateRequestPage({ onNavigate }: Props) {
     const userNik = String(user?.nik || "").trim().toLowerCase();
     const userRoles = Array.isArray(user?.roles) ? user.roles.map(r => String(r).toLowerCase()) : [];
     const isPrivilegedUser = 
+      Boolean(user?.is_department_head) ||
       userRole === "gahrd" || 
       userRole === "ga" || 
       userRole === "admin" || 
       userRole === "administrator" || 
       userRole === "coordinator" || 
       userRole === "driver coordinator" || 
+      userRole === "driver" ||
+      userRole === "approver" ||
+      userRole === "security" ||
       userRoles.includes("admin") ||
       userRoles.includes("administrator") ||
       userRoles.includes("ga") ||
       userRoles.includes("gahrd") ||
       userRoles.includes("coordinator") ||
       userRoles.includes("driver coordinator") ||
+      userRoles.includes("driver") ||
+      userRoles.includes("approver") ||
+      userRoles.includes("security") ||
       userEmail.includes("gateam") || 
       userEmail.includes("melodi") || 
       userEmail.includes("winaryo") ||
