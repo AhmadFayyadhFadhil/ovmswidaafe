@@ -990,6 +990,7 @@ export default function DriverDashboard() {
             case "completed":
               return { label: "Selesai", color: "bg-emerald-500" };
             case "driver_assigned":
+            case "scheduled":
             case "pending":
               return { label: "Terjadwal (Siap Jalan)", color: "bg-[#7c3aed]" };
             case "assigned_by_ga":
@@ -1519,7 +1520,7 @@ export default function DriverDashboard() {
                       const hasRecordedStartKm = Boolean(recordedStartKm && Number(recordedStartKm) > 0);
                       const isTripInternal = !currentTrip.is_external;
 
-                      if (isTripInternal && ["driver_assigned", "pending", "on_going"].includes(driverTripStatus || "")) {
+                      if (isTripInternal && ["driver_assigned", "scheduled", "pending", "on_going"].includes(driverTripStatus || "")) {
                         if (isWaitingForSesi1) {
                           return (
                             <div className="bg-[#102447] border-2 border-amber-400/60 p-4 rounded-2xl flex flex-col items-center gap-2.5 w-full max-w-[280px] text-center shadow-lg animate-fadein">
@@ -1880,7 +1881,7 @@ export default function DriverDashboard() {
                         );
                       }
 
-                      if (currentTrip.is_external && ["driver_assigned", "pending", "on_going"].includes(driverTripStatus || "") && currentTrip.qr_code_token) {
+                      if (currentTrip.is_external && ["driver_assigned", "scheduled", "pending", "on_going"].includes(driverTripStatus || "") && currentTrip.qr_code_token) {
                         return (
                           <div 
                             onClick={() => setZoomedQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(`${window.location.origin}/security/dashboard?token=${currentTrip.qr_code_token}`)}`)}
@@ -1912,7 +1913,7 @@ export default function DriverDashboard() {
                       const hasRecordedStartKm = Boolean(recordedStartKm && Number(recordedStartKm) > 0);
                       const isTripInternal = !currentTrip.is_external;
 
-                      if (isTripInternal && (!hasRecordedStartKm || isEditingStartKm) && (driverTripStatus === "driver_assigned" || driverTripStatus === "pending")) {
+                      if (isTripInternal && (!hasRecordedStartKm || isEditingStartKm) && ["driver_assigned", "scheduled", "pending"].includes(driverTripStatus || "")) {
                         return (
                           <div className="flex items-center gap-2 text-[#e2e8f0] text-[12px] bg-[#1a2d4f]/60 border border-amber-500/40 px-3.5 py-2 rounded-xl max-w-xs">
                             <Icon name="lock" className="text-[15px] text-amber-400 shrink-0" />
@@ -1921,7 +1922,7 @@ export default function DriverDashboard() {
                         );
                       }
 
-                      if ((!isTripInternal || hasRecordedStartKm) && (driverTripStatus === "driver_assigned" || driverTripStatus === "pending")) {
+                      if ((!isTripInternal || hasRecordedStartKm) && ["driver_assigned", "scheduled", "pending"].includes(driverTripStatus || "")) {
                         return (
                           <div className="flex items-center gap-2 text-[#e2e8f0] text-[12px] bg-[#1a2d4f]/60 border border-[#2a4a7f] px-3.5 py-2 rounded-xl max-w-xs">
                             <Icon name="info" className="text-[15px] text-blue-400 shrink-0" />
