@@ -230,6 +230,10 @@ export default function CreateRequestPage({ onNavigate }: Props) {
     open: false,
     data: null,
   });
+  const [daySchedulePreview, setDaySchedulePreview] = useState<{ loading: boolean; data: SlotAvailabilityResult | null }>({
+    loading: false,
+    data: null,
+  });
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertMessage, setAlertMessage] = useState("");
 
@@ -277,6 +281,40 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       }
     }
   }, []);
+
+  useEffect(() => {
+    if (!departureDate) {
+      setDaySchedulePreview({ loading: false, data: null });
+      return;
+    }
+
+    let cancelled = false;
+    setDaySchedulePreview(prev => ({ ...prev, loading: true }));
+
+    const timer = setTimeout(async () => {
+      try {
+        const effectiveStart = departure || `${departureDate}T${departureTime || "08:00"}`;
+        const effectiveEnd = estReturn || (returnDate ? `${returnDate}T${returnTime || "17:00"}` : "");
+        const result = await requestService.checkAvailability({
+          start_time: formatDateTimeForBackend(effectiveStart),
+          end_time: effectiveEnd ? formatDateTimeForBackend(effectiveEnd) : null,
+          itineraries: itineraries.length > 0 ? itineraries : undefined,
+        });
+        if (!cancelled) {
+          setDaySchedulePreview({ loading: false, data: result || null });
+        }
+      } catch {
+        if (!cancelled) {
+          setDaySchedulePreview({ loading: false, data: null });
+        }
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [departureDate, departureTime, returnDate, returnTime, departure, estReturn, itineraries]);
 
   const handlePreSubmitCheck = async () => {
     if (!purpose || !destinationCity || !destinationPlace || !departure || !estReturn) {
@@ -694,6 +732,78 @@ export default function CreateRequestPage({ onNavigate }: Props) {
                     )}
                   </div>
                 </div>
+
+                {/* Live Scheduled Hours Preview for Selected Date */}
+                {departureDate && (
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2.5 animate-fadein">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[12px] font-extrabold text-[#0f172a]">
+                        <Icon name="schedule" className="text-[16px] text-[#00236f]" />
+                        <span>Info Jam Permohonan Terjadwal ({formatDate(departureDate)})</span>
+                      </div>
+                      {daySchedulePreview.loading ? (
+                        <span className="text-[11px] font-semibold text-slate-500">Memuat jadwal...</span>
+                      ) : daySchedulePreview.data ? (
+                        <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] font-bold">
+                          <span className={`px-2 py-0.5 rounded-full border ${
+                            daySchedulePreview.data.vehicle_full
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          }`}>
+                            Unit: {daySchedulePreview.data.available_vehicles}/{daySchedulePreview.data.total_vehicles}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full border ${
+                            daySchedulePreview.data.driver_full
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          }`}>
+                            Driver: {daySchedulePreview.data.available_drivers}/{daySchedulePreview.data.total_drivers}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {!daySchedulePreview.loading && daySchedulePreview.data && (
+                      Array.isArray(daySchedulePreview.data.scheduled_requests) && daySchedulePreview.data.scheduled_requests.length > 0 ? (
+                        <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                          {daySchedulePreview.data.scheduled_requests.map((sr, idx) => (
+                            <div
+                              key={`${sr.id}-${sr.date}-${idx}`}
+                              className="bg-white border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-[11.5px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-extrabold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[#00236f]">#REQ-{sr.id}</span>
+                                  <span className="text-slate-700">• {sr.time_range}</span>
+                                  {sr.return_departure_time && (
+                                    <span className="text-[10px] font-bold text-amber-700">(Jemput: {sr.return_departure_time})</span>
+                                  )}
+                                </div>
+                                <div className="text-[10.5px] text-slate-500 truncate mt-0.5">
+                                  {sr.destination_city || '-'} • {sr.vehicle_name} ({sr.driver_name})
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
+                                  sr.is_scheduled
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                {sr.status_label}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11.5px] text-emerald-700 font-semibold">
+                          Belum ada permohonan aktif/terjadwal pada tanggal ini — semua jam masih kosong.
+                        </p>
+                      )
+                    )}
+                  </div>
+                )}
+
                 <div data-guide="request-priority">
                   <label className="block text-[12px] font-semibold text-[#475569] mb-1.5">Tingkat Prioritas</label>
                   <select value={priority} onChange={e => setPriority(e.target.value)}

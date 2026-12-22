@@ -69,6 +69,43 @@ export function FullSlotWarningModal({
           </div>
         </div>
 
+        {/* Scheduled Requests Snapshot */}
+        {Array.isArray(availability.scheduled_requests) && availability.scheduled_requests.length > 0 && (
+          <div className="mb-4 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <Icon name="schedule" className="text-sm text-blue-700" />
+                Jadwal Terdaftar ({availability.scheduled_requests.length})
+              </span>
+            </div>
+            <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+              {availability.scheduled_requests.map((sr, idx) => (
+                <div key={`${sr.id}-${sr.date}-${idx}`} className="bg-white border border-slate-200/80 rounded-xl px-2.5 py-2 text-[11px] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-blue-800">#REQ-{sr.id}</span>
+                      <span>• {sr.time_range}</span>
+                      {sr.return_departure_time && (
+                        <span className="text-[10px] font-bold text-amber-700">(Jemput: {sr.return_departure_time})</span>
+                      )}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500 truncate">
+                      {sr.destination_city || '-'} • {sr.vehicle_name} ({sr.driver_name})
+                    </div>
+                  </div>
+                  <span className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
+                    sr.is_scheduled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}>
+                    {sr.status_label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {summary && (
           <div className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs text-slate-600 mb-5">
             {summary.purpose && (

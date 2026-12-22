@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
+import { formatRequestSchedule } from "./formatDate";
 
 /**
  * EXPORT MULTI-ROW TABULAR REPORT TO PROFESSIONAL LANDSCAPE PDF USING jsPDF & AUTOTABLE
@@ -299,7 +300,7 @@ export async function exportRequestPDF(request: any) {
       ["NAMA PEMOHON", `${request.employee || "-"} (${request.department || "-"})`],
       ["NO. HP / WA PEMOHON", request.userPhone || request.email || "-"],
       ["TUJUAN PERJALANAN", request.destination || "-"],
-      ["JADWAL KEBERANGKATAN", `${request.date || "-"} ${request.time || "09:00"}`],
+      ["JADWAL KEBERANGKATAN", formatRequestSchedule(request)],
       ["TIPE PERMOHONAN", Array.isArray(request.itineraries) && request.itineraries.length > 0 ? `Multi-Day Itinerary (${request.itineraries.length} Hari)` : (request.is_external ? "Pihak Ketiga (Sewa Eksternal)" : "Armada Internal")],
       ["DRIVER / PENGEMUDI", request.is_external ? (request.external_driver_name || "Sewa Eksternal") : (request.driverName || "Driver Internal")],
       ["KENDARAAN / ARMADA", request.is_external ? (request.external_provider ? `Sewa (${request.external_provider})` : "Sewa Eksternal") : (request.vehicleModel || "Armada Internal")],

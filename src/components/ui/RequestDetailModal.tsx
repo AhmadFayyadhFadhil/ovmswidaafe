@@ -7,6 +7,7 @@ import { exportRequestPDF } from "@/utils/exportHelper";
 import { requestService } from "@/services/modules/requestService";
 import { ConfirmModal } from "./ConfirmModal";
 import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
+import { formatRequestSchedule } from "@/utils/formatDate";
 
 interface RequestDetailModalProps {
   isOpen: boolean;
@@ -421,7 +422,7 @@ export function RequestDetailModal({
                             <Icon name="schedule" className="text-[13px] text-slate-400 shrink-0" />
                             <span className="text-slate-500 shrink-0 font-medium">Jadwal:</span>
                             <span className="font-semibold text-slate-800">
-                              {pr.start_time || "-"}
+                              {formatRequestSchedule(pr)}
                             </span>
                           </div>
 
@@ -599,9 +600,16 @@ export function RequestDetailModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <div>
                       <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Jadwal Perjalanan</div>
-                      <div className="text-[13px] font-semibold text-slate-800 mt-0.5 flex items-center gap-1">
-                        <Icon name="calendar_month" className="text-[15px] text-slate-500" />
-                        {request.date} {request.time || "09:00"}
+                      <div className="text-[13px] font-semibold text-slate-800 mt-0.5 flex items-start gap-1">
+                        <Icon name="calendar_month" className="text-[15px] text-slate-500 mt-0.5 shrink-0" />
+                        <div>
+                          <div>{formatRequestSchedule(request)}</div>
+                          {request.trip_mode === "split_drop_pickup" && request.return_departure_time && (
+                            <div className="text-[11px] font-bold text-amber-700 mt-0.5">
+                              Sesi Jemput: {String(request.return_departure_time).slice(11, 16) || String(request.return_departure_time)} WIB
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 

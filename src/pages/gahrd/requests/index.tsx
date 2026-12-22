@@ -11,6 +11,7 @@ import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { GaTeamApproverMasterModal } from "@/components/ui/GaTeamApproverMasterModal";
 import { TimeInput24 } from "@/components/ui/TimeInput24";
 import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
+import { formatRequestTimeRange } from "@/utils/formatDate";
 import { apiClient } from "@/services/api/api";
 
 const formatNumberIndonesian = (value: string | number) => {
@@ -1381,7 +1382,7 @@ export default function GAHRDRequestsPage() {
                       <div>
                         <div className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider mb-1">Jadwal Keberangkatan</div>
                         <div className="text-[13px] font-semibold text-[#334155]">{req.date || "-"}</div>
-                        <div className="text-[11px] text-[#94a3b8]">{req.time || "09:00"}</div>
+                        <div className="text-[11px] text-[#64748b] font-semibold">{formatRequestTimeRange(req)}</div>
                       </div>
 
                       <div>
