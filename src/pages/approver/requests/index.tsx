@@ -7,6 +7,7 @@ import { RequestDetailModal } from '@/components/ui/RequestDetailModal';
 import { Icon } from '@/components/ui/Icon';
 import type { FleetRequest } from '@/types';
 import { useAuthContext } from "@/auth/authContext";
+import { formatRequestTimeRange } from "@/utils/formatDate";
 
 interface PendingRequest {
   id: string;
@@ -352,10 +353,10 @@ export default function ApprovalManagement() {
         avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(r.employee || "Staff")}&background=1e3a8a&color=fff`,
         priority: r.priority === "URGENT" || r.priority === "HIGH" ? "URGENT" : "NORMAL",
         destination: r.destination,
-        schedule: `${r.date} ${r.time}`,
+        schedule: `${r.date} ${formatRequestTimeRange(r)}`,
         passengers: `${r.passengers?.length || 0} Person`,
         date: r.date || "Today",
-        time: r.time || "09:00",
+        time: formatRequestTimeRange(r),
         vehicleType: r.vehicleModel || "Unassigned",
         purpose: r.purpose || "Operational Trip",
         rawStatus: r.rawStatus,

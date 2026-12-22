@@ -116,3 +116,56 @@ export function formatDate(
 export function formatDateTime(dateInput: string | Date | null | undefined): string {
   return formatDate(dateInput, true);
 }
+
+/** Extract HH:mm from a backend datetime string or fallback time field. */
+function extractHm(dtStr?: string | null, fallbackTime?: string | null): string {
+  if (dtStr) {
+    const m = String(dtStr).match(/(\d{2}:\d{2})/);
+    if (m) return m[1];
+  }
+  if (fallbackTime) {
+    const m = String(fallbackTime).match(/(\d{2}:\d{2})/);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+/** Format compact hour range for a request (e.g. "08:00 - 11:00 WIB"). */
+export function formatRequestTimeRange(req: any): string {
+  if (!req) return '-';
+  const startHm = extractHm(req.startTime || req.start_time, req.time) || '08:00';
+  const endHm = extractHm(req.rawEndTime || req.end_time, req.endTime);
+
+  const startDatePart = (req.startTime || req.start_time) ? String(req.startTime || req.start_time).slice(0, 10) : req.date;
+  const endDatePart = (req.rawEndTime || req.end_time) ? String(req.rawEndTime || req.end_time).slice(0, 10) : req.endDate;
+
+  if (endHm && (!startDatePart || !endDatePart || startDatePart === endDatePart || req.date === req.endDate)) {
+    return `${startHm} - ${endHm} WIB`;
+  }
+  if (endHm && req.endDate) {
+    return `${startHm} s/d ${req.endDate} ${endHm} WIB`;
+  }
+  return `${startHm} WIB`;
+}
+
+/** Format full date + hour range for Request Detail & PDF (e.g. "23-12-2026 • 08:00 - 11:00 WIB"). */
+export function formatRequestSchedule(req: any): string {
+  if (!req) return '-';
+  const startDateLabel = req.date || (req.start_time ? formatDate(req.start_time) : '-');
+  const startHm = extractHm(req.startTime || req.start_time, req.time) || '08:00';
+  const endHm = extractHm(req.rawEndTime || req.end_time, req.endTime);
+
+  const rawStartDate = (req.startTime || req.start_time) ? String(req.startTime || req.start_time).slice(0, 10) : '';
+  const rawEndDate = (req.rawEndTime || req.end_time) ? String(req.rawEndTime || req.end_time).slice(0, 10) : '';
+  const endDateLabel = req.endDate && req.endDate !== '-' ? req.endDate : (rawEndDate ? formatDate(rawEndDate) : '');
+
+  const isMultiDate = rawStartDate && rawEndDate ? rawStartDate !== rawEndDate : (endDateLabel && startDateLabel !== endDateLabel);
+
+  if (isMultiDate && endDateLabel) {
+    return `${startDateLabel} ${startHm} WIB s/d ${endDateLabel} ${endHm || '17:00'} WIB`;
+  }
+  if (endHm) {
+    return `${startDateLabel} • ${startHm} - ${endHm} WIB`;
+  }
+  return `${startDateLabel} • ${startHm} WIB`;
+}

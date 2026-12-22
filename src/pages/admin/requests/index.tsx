@@ -9,6 +9,7 @@ import { departmentService } from "@/services/modules/departmentService";
 import type { Department } from "@/services/modules/departmentService";
 import { apiClient } from "@/services/api/api";
 import { exportToExcel, exportReportToPDF } from "@/utils/exportHelper";
+import { formatRequestTimeRange } from "@/utils/formatDate";
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -722,7 +723,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="text-[12px] text-[#0f172a] whitespace-nowrap">{r.date}</div>
-                      <div className="text-[11px] text-[#94a3b8] whitespace-nowrap">{r.time || "Sepanjang hari"}</div>
+                      <div className="text-[11px] text-[#64748b] font-semibold whitespace-nowrap">{formatRequestTimeRange(r)}</div>
                     </td>
                     <td className="px-4 py-4 text-[12px]">
                       <span className={getPriorityColor(r.priority)}>

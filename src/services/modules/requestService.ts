@@ -4,6 +4,25 @@ import type { ApiResponse } from '../../types/api';
 import { ENDPOINTS } from '../../constants/endpoints';
 import { formatDate } from '../../utils/formatDate';
 
+export interface ScheduledRequestSummary {
+  id: number;
+  date: string;
+  date_label: string;
+  start_time: string;
+  end_time: string;
+  time_range: string;
+  trip_mode: string;
+  return_departure_time?: string | null;
+  destination_city?: string | null;
+  department_name?: string | null;
+  vehicle_name: string;
+  driver_name: string;
+  is_external: boolean;
+  status: string;
+  status_label: string;
+  is_scheduled: boolean;
+}
+
 export interface SlotAvailabilityResult {
   is_full: boolean;
   vehicle_full: boolean;
@@ -17,6 +36,7 @@ export interface SlotAvailabilityResult {
   conflicting_requests_count: number;
   window_label: string;
   message: string;
+  scheduled_requests?: ScheduledRequestSummary[];
 }
 
 function mapStatus(backendStatus: string): "APPROVED" | "PENDING" | "ONGOING" | "COMPLETED" | "REJECTED" | "CANCELLED" {
