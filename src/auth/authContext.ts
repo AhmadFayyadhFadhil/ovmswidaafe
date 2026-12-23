@@ -9,6 +9,7 @@ export interface AuthUser {
   name?: string;
   role: UserRole;
   roles?: string[];
+  permissions?: string[];
   token: string;
   department_id?: string | number;
   department_name?: string;
