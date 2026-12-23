@@ -147,7 +147,7 @@ export default function AppRoutes() {
             <Route path="/gahrd/requests" element={<GAHRDRequests />} />
             <Route path="/gahrd/requests/urgent" element={<CreateUrgentRequest />} />
             <Route path="/gahrd/urgentrequest" element={<CreateUrgentRequest />} />
-            <Route path="/gahrd/history" element={<GAHRDHistory onNavigate={(_p) => {}} />} />
+            <Route path="/gahrd/history" element={<GAHRDHistory />} />
             <Route path="/gahrd/notifications" element={<GAHRDNotifications onNavigate={(_p) => {}} />} />
             <Route path="/gahrd/driver" element={<GAHRDDrivers onNavigate={(_p) => {}} />} />
             <Route path="/gahrd/calendar" element={<GAHRDCalendar />} />

@@ -62,6 +62,7 @@ export function canAccessRoute(user: AuthUser | null, route: string): GuardResul
   if (isDriverCoordinator) {
     if (
       cleanPath.startsWith('/gahrd/requests') ||
+      cleanPath.startsWith('/gahrd/history') ||
       cleanPath.startsWith('/gahrd/calendar') ||
       cleanPath.startsWith('/gahrd/driver') ||
       cleanPath.startsWith('/admin/vehicles')
@@ -136,6 +137,7 @@ export function getAllowedRoutes(user: AuthUser | null): string[] {
       '/admin/dashboard',
       '/admin/drivers',
       '/admin/requests',
+      '/gahrd/history',
       '/gahrd/requests/urgent',
       '/gahrd/urgentrequest',
       '/admin/users',
@@ -211,7 +213,7 @@ export function getAllowedRoutes(user: AuthUser | null): string[] {
 
   const routes = [...(roleRoutes[userRole] || [])];
   if (user.is_driver_coordinator || user.roles?.includes('driver coordinator')) {
-    routes.push('/gahrd/requests', '/gahrd/calendar', '/gahrd/driver', '/admin/vehicles');
+    routes.push('/gahrd/requests', '/gahrd/history', '/gahrd/calendar', '/gahrd/driver', '/admin/vehicles');
   }
 
   return routes;

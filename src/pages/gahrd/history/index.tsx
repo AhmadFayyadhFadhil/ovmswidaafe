@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Layout, Icon } from '@/components/layout/RoleLayout';
 import { requestService } from '@/services/modules/requestService';
 import { RequestDetailModal } from '@/components/ui/RequestDetailModal';
-import { exportToExcel, exportReportToPDF } from '@/utils/exportHelper';
+import { exportToExcel, exportReportToPDF, extractRequestKmMetrics } from '@/utils/exportHelper';
 
 function StatusBadge({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'ONGOING' | 'CANCELLED' }) {
   const cfg: Record<string, string> = {
@@ -116,7 +116,7 @@ function matchesDatePeriod(req: any, period: DatePeriod, customStart?: string, c
   return true;
 }
 
-export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) => void }) {
+export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) => void }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
@@ -257,9 +257,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
         ? (r.external_license_plate ? `${r.external_provider || 'Sewa'} (${r.external_license_plate})` : (r.external_provider || 'Sewa Eksternal'))
         : (r.vehicleModel && r.vehicleModel !== 'Not Assigned' ? r.vehicleModel : '-');
 
-      const startKmVal = r.start_km ?? r.operational_trip?.start_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.start_km) ?? (Array.isArray(r.itineraries) && r.itineraries[0]?.start_km);
-      const endKmVal = r.end_km ?? r.operational_trip?.end_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.end_km) ?? (Array.isArray(r.itineraries) && r.itineraries[r.itineraries.length - 1]?.end_km);
-      const totalKmVal = r.total_km ?? r.operational_trip?.total_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.total_km) ?? ((startKmVal && endKmVal) ? Math.max(0, Number(endKmVal) - Number(startKmVal)) : null);
+      const { startKm: startKmVal, endKm: endKmVal, totalKm: totalKmVal } = extractRequestKmMetrics(r);
 
       const addPassengers = r.additional_passengers || r.additionalPassengers || "-";
 
@@ -316,6 +314,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
       "Status"
     ];
 
+    let totalKmSum = 0;
     const pdfRows = filtered.map((r, index) => {
       const isExt = !!r.is_external;
       const rentalCost = isExt 
@@ -332,10 +331,11 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
 
       const vendorStr = isExt ? (r.external_provider || "Pihak Ketiga") : "-";
 
-      const startKmVal = r.start_km ?? r.operational_trip?.start_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.start_km) ?? (Array.isArray(r.itineraries) && r.itineraries[0]?.start_km);
-      const endKmVal = r.end_km ?? r.operational_trip?.end_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.end_km) ?? (Array.isArray(r.itineraries) && r.itineraries[r.itineraries.length - 1]?.end_km);
-      const totalKmVal = r.total_km ?? r.operational_trip?.total_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.total_km) ?? ((startKmVal && endKmVal) ? Math.max(0, Number(endKmVal) - Number(startKmVal)) : null);
-      const kmStr = totalKmVal !== null && totalKmVal !== undefined ? `${Number(totalKmVal)} km` : "-";
+      const { totalKm: totalKmVal } = extractRequestKmMetrics(r);
+      if (totalKmVal !== null) {
+        totalKmSum += Number(totalKmVal);
+      }
+      const kmStr = totalKmVal !== null ? `${Number(totalKmVal).toLocaleString('id-ID')} km` : "-";
 
       return [
         index + 1,
@@ -371,6 +371,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
       summaryMeta: {
         totalRequests: filtered.length,
         totalRentalCost: totalRentalCost,
+        totalKm: totalKmSum,
       }
     });
   };
@@ -378,7 +379,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
 
   return (
     <Layout
-      activeNav="Riwayat"
+      activeNav=""
       onNavigate={onNavigate}
       topbarTitle="Riwayat Operasional"
       userRole="GA/HRD"
@@ -394,88 +395,17 @@ export default function HistoryPage({ onNavigate }: { onNavigate: (p: string) =>
             <p className="text-[13.5px] text-[#64748b] mt-0.5">Arsip riwayat perjalanan dinas, persetujuan, dan pengajuan yang selesai atau ditolak.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button 
-              onClick={() => {
-                const headers = [
-                  "No",
-                  "ID Request",
-                  "Jadwal Keberangkatan",
-                  "Pemohon",
-                  "Departemen",
-                  "No. HP / WA",
-                  "Tujuan",
-                  "Keperluan",
-                  "Daftar Penumpang",
-                  "Jumlah Penumpang",
-                  "Driver / Supir",
-                  "Armada / Plat Kendaraan",
-                  "KM Keluar (Awal)",
-                  "KM Masuk (Akhir)",
-                  "Total Tempuh (KM)",
-                  "Waktu Scan Berangkat",
-                  "Waktu Scan Kembali",
-                  "Status"
-                ];
-
-                const rows = filtered.map((r, index) => {
-                  let passengerNames = "";
-                  if (Array.isArray(r.passengers) && r.passengers.length > 0) {
-                    passengerNames = r.passengers.map((p: any, i: number) => {
-                      const name = typeof p === 'string' ? p : (p.name || p.employee_name || `Penumpang ${i+1}`);
-                      const isPic = typeof p === 'object' && (p.is_pic === true || p.is_pic === 1 || p.is_pic === '1' || i === 0);
-                      return `${name}${isPic ? ' (PIC)' : ''}`;
-                    }).join(", ");
-                  } else {
-                    passengerNames = `${r.employee || 'Staff'} (PIC)`;
-                  }
-
-                  const startKmVal = r.start_km ?? r.operational_trip?.start_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.start_km) ?? (Array.isArray(r.itineraries) && r.itineraries[0]?.start_km);
-                  const endKmVal = r.end_km ?? r.operational_trip?.end_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.end_km) ?? (Array.isArray(r.itineraries) && r.itineraries[r.itineraries.length - 1]?.end_km);
-                  const totalKmVal = r.total_km ?? r.operational_trip?.total_km ?? (Array.isArray(r.operational_trips) && r.operational_trips[0]?.total_km) ?? ((startKmVal && endKmVal) ? Math.max(0, Number(endKmVal) - Number(startKmVal)) : null);
-
-                  const driverStr = r.is_external 
-                    ? (r.external_driver_name ? `${r.external_driver_name} (Sewa)` : "Sewa Eksternal")
-                    : (r.driverName && r.driverName !== 'Not Assigned' ? r.driverName : 'Belum Ditugaskan');
-
-                  const vehicleStr = r.is_external
-                    ? (r.external_license_plate ? `${r.external_provider || 'Sewa'} (${r.external_license_plate})` : (r.external_provider || 'Sewa Eksternal'))
-                    : (r.vehicleModel && r.vehicleModel !== 'Not Assigned' ? r.vehicleModel : '-');
-
-                  return [
-                    index + 1,
-                    `#REQ-${r.id}`,
-                    `${r.date} ${r.time || ''}`.trim(),
-                    r.employee || "-",
-                    r.department || "-",
-                    r.userPhone || r.email || "-",
-                    r.destination || "-",
-                    r.purpose || "-",
-                    passengerNames,
-                    r.passengerCount || (Array.isArray(r.passengers) ? r.passengers.length : 1),
-                    driverStr,
-                    vehicleStr,
-                    startKmVal !== null && startKmVal !== undefined ? Number(startKmVal) : "-",
-                    endKmVal !== null && endKmVal !== undefined ? Number(endKmVal) : "-",
-                    totalKmVal !== null && totalKmVal !== undefined ? Number(totalKmVal) : "-",
-                    r.security_checked_out_at ? r.security_checked_out_at : "-",
-                    r.security_checked_in_at ? r.security_checked_in_at : "-",
-                    r.status || r.rawStatus || "-"
-                  ];
-                });
-
-                let periodSuffix = "Semua_Waktu";
-                if (datePeriod === 'TODAY') periodSuffix = "Hari_Ini";
-                else if (datePeriod === 'THIS_WEEK') periodSuffix = "Minggu_Ini";
-                else if (datePeriod === 'THIS_MONTH') periodSuffix = "Bulan_Ini";
-                else if (datePeriod === 'LAST_MONTH') periodSuffix = "Bulan_Lalu";
-                else if (datePeriod === 'CUSTOM') periodSuffix = `Rentang_${customStartDate || 'Awal'}_sd_${customEndDate || 'Akhir'}`;
-
-                const dateStr = new Date().toISOString().slice(0, 10);
-                exportToExcel(`Riwayat_Operasional_Armada_GA_${periodSuffix}_${dateStr}.xlsx`, headers, rows, "Riwayat Operasional");
-              }}
+            <button
+              onClick={handleExportExcel}
               className="flex items-center gap-2 h-9 px-4 bg-[#1e3a8a] text-white rounded-xl text-[12px] font-bold hover:bg-[#1e40af] shadow-2xs transition-all active:scale-95 cursor-pointer"
             >
               <Icon name="download" className="text-[16px]" /> Ekspor Laporan (.xlsx)
+            </button>
+            <button
+              onClick={handleExportPDF}
+              className="flex items-center gap-2 h-9 px-4 bg-white border border-red-200 text-red-700 rounded-xl text-[12px] font-bold hover:bg-red-50 shadow-2xs transition-all active:scale-95 cursor-pointer"
+            >
+              <Icon name="picture_as_pdf" className="text-[16px] text-red-600" /> Ekspor PDF
             </button>
             <button 
               onClick={fetchHistory}
