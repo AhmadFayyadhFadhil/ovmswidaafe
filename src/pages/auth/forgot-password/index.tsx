@@ -184,7 +184,7 @@ export default function ForgotPasswordPage() {
                   </p>
                 </div>
 
-                <form className="space-y-4" onSubmit={handleResetPassword}>
+                <form className="space-y-4" autoComplete="off" onSubmit={handleResetPassword}>
                   {/* Token OTP */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -192,7 +192,9 @@ export default function ForgotPasswordPage() {
                     </label>
                     <input
                       type="text"
+                      name="otp_code"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       required
                       placeholder="Masukkan 6 digit kode dari email"
@@ -209,6 +211,8 @@ export default function ForgotPasswordPage() {
                     </label>
                     <input
                       type="password"
+                      name="new_password"
+                      autoComplete="new-password"
                       required
                       placeholder="Min. 6 karakter"
                       value={password}
@@ -224,6 +228,8 @@ export default function ForgotPasswordPage() {
                     </label>
                     <input
                       type="password"
+                      name="new_password_confirmation"
+                      autoComplete="new-password"
                       required
                       placeholder="Ulangi kata sandi baru"
                       value={passwordConfirmation}
