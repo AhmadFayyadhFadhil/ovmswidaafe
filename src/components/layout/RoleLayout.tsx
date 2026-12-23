@@ -125,6 +125,7 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
         case "Calendar":
           navigate("/gahrd/calendar");
           break;
+        case "Manajemen Kendaraan":
         case "Daftar Kendaraan":
         case "Kendaraan Saya":
         case "Vehicle Management":
