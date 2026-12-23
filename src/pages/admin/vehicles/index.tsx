@@ -20,7 +20,7 @@ const getVehicleImage = (imageType: string) => {
 export default function Vehicle({ onNavigate }: { onNavigate?: (p: string) => void }) {
   const { user } = useAuthContext();
   const isDriverCoordinator = !!(user?.is_driver_coordinator || user?.roles?.includes('driver coordinator') || user?.roles?.includes('driver_coordinator') || user?.roles?.includes('coordinator'));
-  const canManageVehicles = user?.role === "admin" || user?.role === "gahrd";
+  const canManageVehicles = user?.role === "admin" || user?.role === "gahrd" || isDriverCoordinator;
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All Statuses");
@@ -250,9 +250,9 @@ export default function Vehicle({ onNavigate }: { onNavigate?: (p: string) => vo
 
   return (
     <Layout
-      activeNav={isDriverCoordinator ? "Daftar Kendaraan" : "Kendaraan"}
+      activeNav={isDriverCoordinator ? "Manajemen Kendaraan" : "Kendaraan"}
       onNavigate={onNavigate}
-      topbarTitle={isDriverCoordinator ? "Daftar Kendaraan" : "Manajemen Kendaraan"}
+      topbarTitle="Manajemen Kendaraan"
       searchPlaceholder="Pencarian cepat kendaraan..."
     >
       <div className="p-4 sm:p-6 space-y-5 animate-fadein">

@@ -292,7 +292,7 @@ export function Sidebar({
       { icon: "assignment_turned_in", label: "Alokasi Armada", path: "/gahrd/requests", guideKey: "fleet-allocation" },
       { icon: "event", label: "Jadwal & Kalender", path: "/gahrd/calendar", guideKey: "driver-schedule" },
       { icon: "person", label: "Ketersediaan Driver", path: "/gahrd/driver", guideKey: "driver-assignment" },
-      { icon: "directions_car", label: "Daftar Kendaraan", path: "/admin/vehicles", guideKey: "driver-vehicle" },
+      { icon: "directions_car", label: "Manajemen Kendaraan", path: "/admin/vehicles", guideKey: "driver-vehicle" },
       { icon: "history", label: "Riwayat Operasional & KM", path: "/gahrd/history", guideKey: "gahrd-history" },
     ]),
     navFolder("coord_driver", "Tugas Driver", "assignment", [
