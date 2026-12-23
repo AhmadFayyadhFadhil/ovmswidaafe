@@ -96,6 +96,46 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
       return;
     }
 
+    // Shared fallback map for dynamically granted cross-role RBAC menu items
+    const navigateDynamicFallback = (label: string): boolean => {
+      const map: Record<string, string> = {
+        "Permohonan Urgent": "/gahrd/urgentrequest",
+        "Urgent Request": "/gahrd/urgentrequest",
+        "Buat Permohonan": "/employee/createrequest",
+        "Create Request": "/employee/createrequest",
+        "Permohonan Saya": "/employee/myrequests",
+        "My Requests": "/employee/myrequests",
+        "Menunggu Persetujuan": "/approver/requests",
+        "Pending Requests": "/approver/requests",
+        "Riwayat Persetujuan": "/approver/history",
+        "Approval History": "/approver/history",
+        "Alokasi Armada": "/gahrd/requests",
+        "Monitoring Permohonan": "/admin/requests",
+        "Manajemen Kendaraan": "/admin/vehicles",
+        "Daftar Kendaraan": "/admin/vehicles",
+        "Ketersediaan Driver": "/gahrd/driver",
+        "Manajemen Driver": "/admin/drivers",
+        "Riwayat Operasional & KM": "/gahrd/history",
+        "Riwayat Operasional": "/gahrd/history",
+        "Pemeriksaan Gerbang": "/security/history",
+        "Riwayat Scan": "/security/history",
+        "Manajemen Pengguna": "/admin/users",
+        "User Management": "/admin/users",
+        "Manajemen Peran & Akses": "/admin/roles",
+        "Role Management": "/admin/roles",
+        "Pengaturan Sistem": "/admin/settings",
+        "System Settings": "/admin/settings",
+        "Log Audit": "/admin/audit",
+        "Audit Logs": "/admin/audit",
+      };
+      const target = map[label];
+      if (target) {
+        navigate(target);
+        return true;
+      }
+      return false;
+    };
+
     if (isDriverCoordinator) {
       switch (page) {
         case "Dashboard":
@@ -152,6 +192,7 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
           navigate("/driver/notifications");
           break;
         default:
+          navigateDynamicFallback(page);
           break;
       }
       return;
@@ -390,8 +431,14 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
         case "My Profile":
           navigate("/admin/profile");
           break;
+        default:
+          navigateDynamicFallback(page);
+          break;
       }
+      return;
     }
+
+    navigateDynamicFallback(page);
   };
 
   return (
