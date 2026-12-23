@@ -38,9 +38,9 @@ export interface RoleMatrixResponse {
 }
 
 export const roleService = {
-  getMatrix: async (): Promise<RoleMatrixResponse> => {
+  getMatrix: async (): Promise<{ data: RoleMatrixResponse }> => {
     const res = await apiClient.get("/roles/matrix");
-    return res.data?.data;
+    return res.data;
   },
 
   updateRolePermissions: async (roleId: number, permissions: string[]) => {
