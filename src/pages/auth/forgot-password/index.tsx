@@ -24,8 +24,7 @@ export default function ForgotPasswordPage() {
     try {
       const response = await apiClient.post("/forgot-password", { email });
       if (response.data?.status === "success" || response.status === 200) {
-        const receivedToken = response.data.data?.token || "";
-        setToken(receivedToken); // Prefill if returned by local api for convenience
+        setToken("");
         setStep(2); // Go to Reset Password step
       } else {
         setError("Email tidak ditemukan atau tidak valid.");
@@ -170,7 +169,7 @@ export default function ForgotPasswordPage() {
                     disabled={isLoading}
                     className="w-full h-12 rounded-xl bg-[#1e3a8a] hover:bg-[#1d4ed8] disabled:bg-slate-400 text-white font-semibold text-sm shadow-md transition-all duration-300 hover:-translate-y-0.5 disabled:hover:translate-y-0 cursor-pointer"
                   >
-                    {isLoading ? "Memverifikasi..." : "Verifikasi Email"}
+                    {isLoading ? "Mengirim Kode OTP..." : "Kirim Kode OTP"}
                   </button>
                 </form>
               </div>
@@ -180,24 +179,28 @@ export default function ForgotPasswordPage() {
               <div>
                 <div className="mb-6">
                   <h2 className="text-2xl font-bold text-slate-900">Reset Kata Sandi</h2>
-                  <p className="text-slate-500 mt-1.5 text-sm">
-                    Verifikasi berhasil untuk <strong>{email}</strong>. Silakan ketik kata sandi baru Anda.
+                  <p className="text-slate-500 mt-1.5 text-sm leading-relaxed">
+                    Kode OTP 6 digit telah dikirim ke <strong>{email}</strong>. Silakan cek <strong>Inbox</strong> atau folder <strong>Spam</strong> (berlaku 15 menit).
                   </p>
                 </div>
 
-                <form className="space-y-4" onSubmit={handleResetPassword}>
+                <form className="space-y-4" autoComplete="off" onSubmit={handleResetPassword}>
                   {/* Token OTP */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Token / Kode Verifikasi (OTP)
+                      Kode Verifikasi (OTP 6 Digit)
                     </label>
                     <input
                       type="text"
+                      name="otp_code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
                       required
-                      placeholder="Masukkan 6-digit kode OTP"
+                      placeholder="Masukkan 6 digit kode dari email"
                       value={token}
-                      onChange={(e) => setToken(e.target.value)}
-                      className="w-full h-11 rounded-xl border border-slate-200 px-4 outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 text-sm transition-all"
+                      onChange={(e) => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className="w-full h-11 rounded-xl border border-slate-200 px-4 outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 text-sm font-mono tracking-widest transition-all"
                     />
                   </div>
 
@@ -208,6 +211,8 @@ export default function ForgotPasswordPage() {
                     </label>
                     <input
                       type="password"
+                      name="new_password"
+                      autoComplete="new-password"
                       required
                       placeholder="Min. 6 karakter"
                       value={password}
@@ -223,6 +228,8 @@ export default function ForgotPasswordPage() {
                     </label>
                     <input
                       type="password"
+                      name="new_password_confirmation"
+                      autoComplete="new-password"
                       required
                       placeholder="Ulangi kata sandi baru"
                       value={passwordConfirmation}
