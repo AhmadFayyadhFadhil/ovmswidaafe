@@ -209,6 +209,59 @@ export function exportToCSV(filename: string, headers: string[], rows: (string |
 }
 
 /**
+ * Extract normalized odometer metrics (KM Keluar, KM Masuk, Total Tempuh)
+ * across standard, operational_trip(s), split_drop_pickup, and multi-day itinerary requests.
+ */
+export function extractRequestKmMetrics(req: any): {
+  startKm: number | null;
+  endKm: number | null;
+  totalKm: number | null;
+} {
+  if (!req) return { startKm: null, endKm: null, totalKm: null };
+
+  const trips = Array.isArray(req.operational_trips) ? req.operational_trips : [];
+  const its = Array.isArray(req.itineraries) ? req.itineraries : [];
+
+  const toNum = (v: any): number | null => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  let startKm: number | null =
+    toNum(req.start_km) ??
+    toNum(req.departure_start_km) ??
+    toNum(req.operational_trip?.start_km) ??
+    toNum(trips[0]?.start_km) ??
+    toNum(its.find((it: any) => toNum(it?.start_km) !== null)?.start_km);
+
+  let endKm: number | null =
+    toNum(req.end_km) ??
+    toNum(req.return_end_km) ??
+    toNum(req.departure_end_km) ??
+    toNum(req.operational_trip?.end_km) ??
+    toNum(trips[trips.length - 1]?.end_km) ??
+    toNum([...its].reverse().find((it: any) => toNum(it?.end_km) !== null)?.end_km);
+
+  const splitSum =
+    (toNum(req.departure_total_km) ?? 0) + (toNum(req.return_total_km) ?? 0);
+  const itinerarySum = its.reduce((acc: number, it: any) => acc + (toNum(it?.total_km) ?? 0), 0);
+  const hasItineraryTotal = its.some((it: any) => toNum(it?.total_km) !== null);
+
+  let totalKm: number | null =
+    toNum(req.total_km) ??
+    (req.trip_mode === "split_drop_pickup" && splitSum > 0 ? splitSum : null) ??
+    toNum(req.operational_trip?.total_km) ??
+    (trips.length > 0 && trips.some((t: any) => toNum(t?.total_km) !== null)
+      ? trips.reduce((acc: number, t: any) => acc + (toNum(t?.total_km) ?? 0), 0)
+      : null) ??
+    (hasItineraryTotal ? itinerarySum : null) ??
+    (startKm !== null && endKm !== null ? Math.max(0, endKm - startKm) : null);
+
+  return { startKm, endKm, totalKm };
+}
+
+/**
  * DIRECT AUTOMATIC PDF FILE DOWNLOAD FOR VEHICLE REQUEST (1-Click)
  * Generates an ultra-neat, publication-grade official PDF document with QR Code & Passenger Details.
  */
@@ -310,14 +363,12 @@ export async function exportRequestPDF(request: any) {
       ["RIWAYAT PERSETUJUAN", approvalText],
     ];
 
-    const fallbackStartKm = request.start_km ?? request.operational_trip?.start_km ?? (Array.isArray(request.operational_trips) && request.operational_trips[0]?.start_km) ?? (Array.isArray(request.itineraries) && request.itineraries[0]?.start_km);
-    const fallbackEndKm = request.end_km ?? request.operational_trip?.end_km ?? (Array.isArray(request.operational_trips) && request.operational_trips[0]?.end_km) ?? (Array.isArray(request.itineraries) && request.itineraries[request.itineraries.length - 1]?.end_km);
-    const fallbackTotalKm = request.total_km ?? request.operational_trip?.total_km ?? (Array.isArray(request.operational_trips) && request.operational_trips[0]?.total_km) ?? ((fallbackStartKm && fallbackEndKm) ? Math.max(0, Number(fallbackEndKm) - Number(fallbackStartKm)) : null);
+    const { startKm: fallbackStartKm, endKm: fallbackEndKm, totalKm: fallbackTotalKm } = extractRequestKmMetrics(request);
 
-    if (fallbackStartKm || fallbackEndKm) {
-      const startKmStr = fallbackStartKm ? `${Number(fallbackStartKm).toLocaleString('id-ID')} km` : '-';
-      const endKmStr = fallbackEndKm ? `${Number(fallbackEndKm).toLocaleString('id-ID')} km` : '-';
-      const totalKmStr = fallbackTotalKm ? `${Number(fallbackTotalKm).toLocaleString('id-ID')} km` : '-';
+    if (fallbackStartKm !== null || fallbackEndKm !== null) {
+      const startKmStr = fallbackStartKm !== null ? `${Number(fallbackStartKm).toLocaleString('id-ID')} km` : '-';
+      const endKmStr = fallbackEndKm !== null ? `${Number(fallbackEndKm).toLocaleString('id-ID')} km` : '-';
+      const totalKmStr = fallbackTotalKm !== null ? `${Number(fallbackTotalKm).toLocaleString('id-ID')} km` : '-';
       tableData.push(["DATA ODOMETER PERJALANAN", `KM Keluar: ${startKmStr} | KM Masuk: ${endKmStr} | Total Tempuh: ${totalKmStr}`]);
     }
 

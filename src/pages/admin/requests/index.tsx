@@ -8,7 +8,7 @@ import { assignmentService } from "@/services/modules/assignmentService";
 import { departmentService } from "@/services/modules/departmentService";
 import type { Department } from "@/services/modules/departmentService";
 import { apiClient } from "@/services/api/api";
-import { exportToExcel, exportReportToPDF } from "@/utils/exportHelper";
+import { exportToExcel, exportReportToPDF, extractRequestKmMetrics } from "@/utils/exportHelper";
 import { formatRequestTimeRange } from "@/utils/formatDate";
 
 const getStatusColor = (status: string) => {
@@ -515,7 +515,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
           <div className="flex gap-2.5 flex-wrap sm:flex-nowrap">
             <button 
               onClick={() => {
-                const headers = ["ID Request", "Nama Pemohon", "Departemen", "Tipe Armada", "Armada / Kendaraan", "Pengemudi / Driver", "Vendor Sewa", "Biaya Sewa / Rental (Rp)", "Tujuan Perjalanan", "Jadwal", "Prioritas", "Status"];
+                const headers = ["ID Request", "Nama Pemohon", "Departemen", "Tipe Armada", "Armada / Kendaraan", "Pengemudi / Driver", "Vendor Sewa", "Biaya Sewa / Rental (Rp)", "KM Keluar (Awal)", "KM Masuk (Akhir)", "Total Tempuh (KM)", "Tujuan Perjalanan", "Jadwal", "Prioritas", "Status"];
                 const rows = filteredList.map((r: any) => {
                   const isExt = !!r.is_external;
                   const rentalCost = isExt 
@@ -529,6 +529,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     ? (r.external_driver_name ? `${r.external_driver_name} (Sewa)` : "Sewa Eksternal")
                     : (r.driverName || "Belum Ditugaskan");
                   const vendorStr = isExt ? (r.external_provider || "Pihak Ketiga") : "-";
+                  const { startKm, endKm, totalKm } = extractRequestKmMetrics(r);
 
                   return [
                     `#REQ-${r.id}`, 
@@ -539,8 +540,11 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     driverStr, 
                     vendorStr,
                     isExt ? rentalCost : 0,
+                    startKm !== null ? startKm : "-",
+                    endKm !== null ? endKm : "-",
+                    totalKm !== null ? totalKm : "-",
                     r.destination || "-", 
-                    `${r.date || "-"} ${r.time || ""}`, 
+                    `${r.date || "-"} ${formatRequestTimeRange(r)}`, 
                     r.priority || "NORMAL", 
                     r.status || "PENDING"
                   ];
@@ -553,7 +557,8 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
             </button>
             <button
               onClick={() => {
-                const pdfHeaders = ["No", "ID REQ", "Pemohon & Dept", "Tujuan", "Armada & Unit", "Driver", "Biaya Rental (Rp)", "Jadwal", "Status"];
+                const pdfHeaders = ["No", "ID REQ", "Pemohon & Dept", "Tujuan", "Armada & Unit", "Driver", "Biaya Rental (Rp)", "KM Tempuh", "Jadwal", "Status"];
+                let totalKmSum = 0;
                 const pdfRows = filteredList.map((r: any, idx: number) => {
                   const isExt = !!r.is_external;
                   const rentalCost = isExt 
@@ -565,6 +570,10 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                   const driverStr = isExt 
                     ? (r.external_driver_name ? `${r.external_driver_name} (Sewa)` : "Sewa Eksternal")
                     : (r.driverName || "Belum Ditugaskan");
+                  const { totalKm } = extractRequestKmMetrics(r);
+                  if (totalKm !== null) {
+                    totalKmSum += totalKm;
+                  }
 
                   return [
                     idx + 1,
@@ -574,7 +583,8 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     vehicleStr,
                     driverStr,
                     isExt && rentalCost > 0 ? `Rp ${rentalCost.toLocaleString('id-ID')}` : "-",
-                    `${r.date || "-"} ${r.time || ""}`.trim(),
+                    totalKm !== null ? `${totalKm.toLocaleString('id-ID')} km` : "-",
+                    `${r.date || "-"} ${formatRequestTimeRange(r)}`.trim(),
                     r.status || "PENDING"
                   ];
                 });
@@ -596,6 +606,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                   summaryMeta: {
                     totalRequests: filteredList.length,
                     totalRentalCost: totalRentalCost,
+                    totalKm: totalKmSum,
                   }
                 });
               }}

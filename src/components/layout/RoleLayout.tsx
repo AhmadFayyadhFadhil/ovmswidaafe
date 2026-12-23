@@ -135,6 +135,10 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
         case "Driver Availability":
           navigate("/gahrd/driver");
           break;
+        case "Riwayat Operasional & KM":
+        case "Riwayat Operasional":
+          navigate("/gahrd/history");
+          break;
         case "Riwayat Perjalanan":
         case "Riwayat":
         case "Schedule":
@@ -350,6 +354,10 @@ export function Layout({ activeNav, onNavigate, topbarTitle, userName, userRole,
         case "Monitoring Permohonan":
         case "Request Monitoring":
           navigate("/admin/requests");
+          break;
+        case "Riwayat Operasional & KM":
+        case "Riwayat Operasional":
+          navigate("/gahrd/history");
           break;
         case "Jadwal Kendaraan":
         case "Vehicle Schedule":

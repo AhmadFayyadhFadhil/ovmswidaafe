@@ -242,6 +242,7 @@ export function Sidebar({
     navFolder("admin_ops", "Operasional & Alokasi", "directions_car", [
       { icon: "assignment_turned_in", label: "Alokasi Armada", path: "/gahrd/requests", guideKey: "fleet-allocation" },
       { icon: "monitor_heart", label: "Monitoring Permohonan", path: "/admin/requests", guideKey: "reports" },
+      { icon: "history", label: "Riwayat Operasional & KM", path: "/gahrd/history", guideKey: "gahrd-history" },
       { icon: "event", label: "Kalender Operasional", path: "/gahrd/calendar", guideKey: "operational-calendar" },
       { icon: "calendar_month", label: "Jadwal Kendaraan", path: "/admin/schedules", guideKey: "vehicle-schedules" },
       { icon: "directions_car", label: "Manajemen Kendaraan", path: "/admin/vehicles", guideKey: "vehicle-assignment" },
@@ -292,6 +293,7 @@ export function Sidebar({
       { icon: "event", label: "Jadwal & Kalender", path: "/gahrd/calendar", guideKey: "driver-schedule" },
       { icon: "person", label: "Ketersediaan Driver", path: "/gahrd/driver", guideKey: "driver-assignment" },
       { icon: "directions_car", label: "Daftar Kendaraan", path: "/admin/vehicles", guideKey: "driver-vehicle" },
+      { icon: "history", label: "Riwayat Operasional & KM", path: "/gahrd/history", guideKey: "gahrd-history" },
     ]),
     navFolder("coord_driver", "Tugas Driver", "assignment", [
       { icon: "assignment", label: "Tugas Menyetir Saya", path: "/driver/dashboard?tab=assignments", guideKey: "driver-assignment" },
