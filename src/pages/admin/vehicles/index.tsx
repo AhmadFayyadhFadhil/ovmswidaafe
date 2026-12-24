@@ -20,7 +20,16 @@ const getVehicleImage = (imageType: string) => {
 export default function Vehicle({ onNavigate }: { onNavigate?: (p: string) => void }) {
   const { user } = useAuthContext();
   const isDriverCoordinator = !!(user?.is_driver_coordinator || user?.roles?.includes('driver coordinator') || user?.roles?.includes('driver_coordinator') || user?.roles?.includes('coordinator'));
-  const canManageVehicles = user?.role === "admin" || user?.role === "gahrd" || isDriverCoordinator;
+  const hasDynamicPerms = Array.isArray(user?.permissions);
+  const canManageVehicles =
+    user?.role === "admin" ||
+    (hasDynamicPerms
+      ? !!(
+          user?.permissions?.includes("create-vehicle") ||
+          user?.permissions?.includes("update-vehicle") ||
+          user?.permissions?.includes("delete-vehicle")
+        )
+      : user?.role === "gahrd" || isDriverCoordinator);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All Statuses");

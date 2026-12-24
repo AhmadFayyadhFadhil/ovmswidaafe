@@ -12,6 +12,7 @@ export interface NavItem {
   path: string;
   guideKey?: string;
   badge?: string | number;
+  perm?: string | string[];
 }
 
 export interface NavFolder {
@@ -368,14 +369,227 @@ export function Sidebar({
   ];
 
   const currentNav = useMemo(() => {
-    if (isAdmin) return adminNav;
-    if (isGAHRD) return gahrdNav;
-    if (isDriverCoordinator) return driverCoordinatorNav;
-    if (isApprover) return approverNav;
-    if (isDriver) return driverNav;
-    if (isSecurity) return securityNav;
-    return employeeNav;
-  }, [isAdmin, isGAHRD, isDriverCoordinator, isApprover, isDriver, isSecurity]);
+    const baseNav = isAdmin
+      ? adminNav
+      : isGAHRD
+      ? gahrdNav
+      : isDriverCoordinator
+      ? driverCoordinatorNav
+      : isApprover
+      ? approverNav
+      : isDriver
+      ? driverNav
+      : isSecurity
+      ? securityNav
+      : employeeNav;
+
+    // Never hide Admin menus (anti lock-out)
+    if (isAdmin) return baseNav;
+
+    const perms = user?.permissions;
+    // Safe fallback if old cached session doesn't have permissions[] yet
+    if (!Array.isArray(perms)) return baseNav;
+
+    const hasPerm = (req?: string | string[]) => {
+      if (!req) return true;
+      const list = Array.isArray(req) ? req : [req];
+      return list.some((p) => perms.includes(p));
+    };
+
+    // Permission map by path for base menu filtering
+    const pathPermMap: Record<string, string | string[]> = {
+      "/employee/createrequest": "create-request",
+      "/gahrd/createrequest": "create-request",
+      "/employee/myrequests": "view-own-request",
+      "/gahrd/myrequests": "view-own-request",
+      "/gahrd/urgentrequest": "create-urgent-request",
+      "/approver/requests": ["approve-request", "reject-request"],
+      "/approver/history": ["approve-request", "reject-request"],
+      "/gahrd/requests": ["create-assignment", "update-assignment", "delete-assignment", "pool-trip"],
+      "/admin/requests": "view-all-requests",
+      "/gahrd/history": "view-operational-history",
+      "/admin/vehicles": ["view-vehicle", "create-vehicle", "update-vehicle", "delete-vehicle"],
+      "/admin/drivers": ["view-driver", "manage-driver"],
+      "/gahrd/driver": ["view-driver", "manage-driver"],
+      "/security/history": ["scan-request", "view-scan-history"],
+      "/admin/users": ["view-user", "create-user", "update-user", "delete-user"],
+      "/gahrd/users": ["view-user", "create-user", "update-user", "delete-user"],
+      "/admin/roles": "manage-roles",
+      "/admin/audit": "view-audit-log",
+      "/admin/settings": "manage-settings",
+    };
+
+    // 1. Filter base nav items by live DB permissions
+    const filtered: NavItemOrFolder[] = [];
+    const existingPaths = new Set<string>();
+
+    baseNav.forEach((entry) => {
+      if (entry.kind === "item") {
+        const req = entry.item.perm ?? pathPermMap[entry.item.path];
+        if (hasPerm(req)) {
+          filtered.push(entry);
+          existingPaths.add(entry.item.path);
+        }
+      } else {
+        const items = entry.folder.items.filter((it) => {
+          const req = it.perm ?? pathPermMap[it.path];
+          return hasPerm(req);
+        });
+        if (items.length > 0) {
+          items.forEach((it) => existingPaths.add(it.path));
+          filtered.push({ kind: "folder", folder: { ...entry.folder, items } });
+        }
+      }
+    });
+
+    // 2. Inject cross-role items granted dynamically in /admin/roles
+    const crossRoleGrants: Array<{
+      folderTitle: string;
+      folderIcon: string;
+      folderId: string;
+      item: NavItem;
+      perm: string | string[];
+      altPaths?: string[];
+    }> = [
+      {
+        folderId: "dyn_requests",
+        folderTitle: "Permohonan",
+        folderIcon: "description",
+        perm: "create-urgent-request",
+        item: { icon: "warning", label: "Permohonan Urgent", path: "/gahrd/urgentrequest", guideKey: "urgent-request" },
+      },
+      {
+        folderId: "dyn_requests",
+        folderTitle: "Permohonan",
+        folderIcon: "description",
+        perm: "create-request",
+        altPaths: ["/gahrd/createrequest"],
+        item: { icon: "add_box", label: "Buat Permohonan", path: "/employee/createrequest", guideKey: "create-request" },
+      },
+      {
+        folderId: "dyn_requests",
+        folderTitle: "Permohonan",
+        folderIcon: "description",
+        perm: "view-own-request",
+        altPaths: ["/gahrd/myrequests"],
+        item: { icon: "list_alt", label: "Permohonan Saya", path: "/employee/myrequests", guideKey: "my-requests" },
+      },
+      {
+        folderId: "dyn_approvals",
+        folderTitle: "Persetujuan",
+        folderIcon: "fact_check",
+        perm: ["approve-request", "reject-request"],
+        item: { icon: "list_alt", label: "Menunggu Persetujuan", path: "/approver/requests", guideKey: "pending-requests" },
+      },
+      {
+        folderId: "dyn_ops",
+        folderTitle: "Operasional & Alokasi",
+        folderIcon: "directions_car",
+        perm: ["create-assignment", "update-assignment", "delete-assignment", "pool-trip"],
+        item: { icon: "assignment_turned_in", label: "Alokasi Armada", path: "/gahrd/requests", guideKey: "fleet-allocation" },
+      },
+      {
+        folderId: "dyn_ops",
+        folderTitle: "Operasional & Alokasi",
+        folderIcon: "directions_car",
+        perm: "view-all-requests",
+        item: { icon: "monitor_heart", label: "Monitoring Permohonan", path: "/admin/requests", guideKey: "reports" },
+      },
+      {
+        folderId: "dyn_ops",
+        folderTitle: "Operasional & Alokasi",
+        folderIcon: "directions_car",
+        perm: ["create-vehicle", "update-vehicle", "delete-vehicle"],
+        item: { icon: "directions_car", label: "Manajemen Kendaraan", path: "/admin/vehicles", guideKey: "vehicle-assignment" },
+      },
+      {
+        folderId: "dyn_ops",
+        folderTitle: "Operasional & Alokasi",
+        folderIcon: "directions_car",
+        perm: ["view-driver", "manage-driver"],
+        item: { icon: "badge", label: "Ketersediaan Driver", path: "/gahrd/driver", guideKey: "driver-availability" },
+      },
+      {
+        folderId: "dyn_ops",
+        folderTitle: "Operasional & Alokasi",
+        folderIcon: "directions_car",
+        perm: "view-operational-history",
+        item: { icon: "history", label: "Riwayat Operasional & KM", path: "/gahrd/history", guideKey: "gahrd-history" },
+      },
+      {
+        folderId: "dyn_gate",
+        folderTitle: "Pemeriksaan Gerbang",
+        folderIcon: "qr_code_scanner",
+        perm: ["scan-request", "view-scan-history"],
+        item: { icon: "qr_code_scanner", label: "Pemeriksaan Gerbang", path: "/security/history", guideKey: "security-gate" },
+      },
+      {
+        folderId: "dyn_admin",
+        folderTitle: "Administrasi & Sistem",
+        folderIcon: "settings",
+        perm: ["view-user", "create-user", "update-user", "delete-user"],
+        altPaths: ["/gahrd/users"],
+        item: { icon: "group", label: "Manajemen Pengguna", path: "/admin/users", guideKey: "user-management" },
+      },
+      {
+        folderId: "dyn_admin",
+        folderTitle: "Administrasi & Sistem",
+        folderIcon: "settings",
+        perm: "manage-roles",
+        item: { icon: "admin_panel_settings", label: "Manajemen Peran & Akses", path: "/admin/roles", guideKey: "role-management" },
+      },
+      {
+        folderId: "dyn_admin",
+        folderTitle: "Administrasi & Sistem",
+        folderIcon: "settings",
+        perm: "manage-settings",
+        item: { icon: "settings", label: "Pengaturan Sistem", path: "/admin/settings", guideKey: "system-settings" },
+      },
+      {
+        folderId: "dyn_admin",
+        folderTitle: "Administrasi & Sistem",
+        folderIcon: "settings",
+        perm: "view-audit-log",
+        item: { icon: "history", label: "Log Audit", path: "/admin/audit", guideKey: "audit-logs" },
+      },
+    ];
+
+    crossRoleGrants.forEach((grant) => {
+      if (!hasPerm(grant.perm)) return;
+      if (existingPaths.has(grant.item.path)) return;
+      if (grant.altPaths && grant.altPaths.some((p) => existingPaths.has(p))) return;
+
+      const targetFolder = filtered.find(
+        (entry) =>
+          entry.kind === "folder" &&
+          entry.folder.title.toLowerCase() === grant.folderTitle.toLowerCase()
+      );
+
+      if (targetFolder && targetFolder.kind === "folder") {
+        targetFolder.folder.items.push(grant.item);
+      } else {
+        // Insert before "Akun & Notifikasi" folder if present
+        const accIdx = filtered.findIndex(
+          (entry) => entry.kind === "folder" && entry.folder.title.includes("Akun")
+        );
+        const newFolder: NavItemOrFolder = {
+          kind: "folder",
+          folder: {
+            id: grant.folderId,
+            title: grant.folderTitle,
+            icon: grant.folderIcon,
+            items: [grant.item],
+          },
+        };
+        if (accIdx >= 0) filtered.splice(accIdx, 0, newFolder);
+        else filtered.push(newFolder);
+      }
+
+      existingPaths.add(grant.item.path);
+    });
+
+    return filtered;
+  }, [isAdmin, isGAHRD, isDriverCoordinator, isApprover, isDriver, isSecurity, user?.permissions]);
 
   // Auto-expand folder when a child item inside it is active
   useEffect(() => {
