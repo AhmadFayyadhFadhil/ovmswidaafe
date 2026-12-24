@@ -338,6 +338,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       userRole === "gahrd" || 
       userRole === "ga" || 
       userRole === "admin" || 
+      !!user?.permissions?.includes("bypass-request-limit") ||
       userRole === "administrator" || 
       userRole === "coordinator" || 
       userRole === "driver coordinator" || 
