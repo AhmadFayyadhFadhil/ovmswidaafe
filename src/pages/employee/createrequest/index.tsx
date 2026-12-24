@@ -356,12 +356,7 @@ export default function CreateRequestPage({ onNavigate }: Props) {
       userRoles.includes("security") ||
       userEmail.includes("gateam") || 
       userEmail.includes("melodi") || 
-      userEmail.includes("winaryo") ||
-      userEmail === "denny@widatra.com" ||
-      userEmail.includes("herlambang") ||
-      userNik === "0879" ||
-      userName.includes("denny herlambang") ||
-      userName.includes("deny herlambang");
+      userEmail.includes("winaryo");
 
     if (!isPrivilegedUser && diffHours < minLeadTimeHours) {
       const earliestAllowed = new Date(now.getTime() + minLeadTimeHours * 60 * 60 * 1000);
