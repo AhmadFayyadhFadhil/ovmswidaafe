@@ -37,6 +37,23 @@ export interface RoleMatrixResponse {
   modules: RoleMatrixModule[];
 }
 
+export interface UserPermissionsResponse {
+  user: {
+    id: number;
+    nik?: string;
+    name: string;
+    email: string;
+    department_name?: string | null;
+    roles: string[];
+    is_admin: boolean;
+  };
+  role_permissions: string[];
+  direct_permissions: string[];
+  effective_permissions: string[];
+  actions: RoleMatrixAction[];
+  modules: RoleMatrixModule[];
+}
+
 export const roleService = {
   getMatrix: async (): Promise<{ data: RoleMatrixResponse }> => {
     const res = await apiClient.get("/roles/matrix");
@@ -45,6 +62,16 @@ export const roleService = {
 
   updateRolePermissions: async (roleId: number, permissions: string[]) => {
     const res = await apiClient.put(`/roles/${roleId}/permissions`, { permissions });
+    return res.data;
+  },
+
+  getUserPermissions: async (userId: number | string): Promise<{ data: UserPermissionsResponse }> => {
+    const res = await apiClient.get(`/users/${userId}/permissions`);
+    return res.data;
+  },
+
+  updateUserPermissions: async (userId: number | string, permissions: string[]) => {
+    const res = await apiClient.put(`/users/${userId}/permissions`, { permissions });
     return res.data;
   },
 };
