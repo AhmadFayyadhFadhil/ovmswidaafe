@@ -9,6 +9,7 @@ import {
   type RoleMatrixItem,
   type RoleMatrixModule,
 } from "@/services/modules/roleService";
+import { UserPermissionsModal } from "@/components/rbac/UserPermissionsModal";
 
 const getRoleBadgeStyle = (role: string) => {
   const r = (role || "").toLowerCase();
@@ -186,6 +187,9 @@ export default function Role({ onNavigate }: { onNavigate?: (p: string) => void 
   const [selectedNewRole, setSelectedNewRole] = useState("Employee");
   const [updatingRole, setUpdatingRole] = useState(false);
   const [editRoleError, setEditRoleError] = useState("");
+
+  // Per-User Direct Permission Override Modal (Opsi C ala CMMS)
+  const [permModalUserId, setPermModalUserId] = useState<number | string | null>(null);
 
   // Fetch real users list
   const { data: apiUsersData, refetch: refetchUsers } = useApi(() => userService.getAll({ per_page: 1000 }));
@@ -544,8 +548,15 @@ export default function Role({ onNavigate }: { onNavigate?: (p: string) => void 
                             {role}
                           </span>
                           <button
+                            onClick={() => setPermModalUserId(u.id)}
+                            className="w-7 h-7 rounded-lg hover:bg-emerald-50 flex items-center justify-center transition-colors text-emerald-700 cursor-pointer flex-shrink-0"
+                            title="Izin Khusus Pengguna (Override)"
+                          >
+                            <Icon name="key" className="text-[15px]" />
+                          </button>
+                          <button
                             onClick={() => handleOpenEditModal(u)}
-                            className="w-7 h-7 rounded-lg hover:bg-[#eff6ff] flex items-center justify-center transition-colors text-[#1e3a8a] cursor-pointer"
+                            className="w-7 h-7 rounded-lg hover:bg-[#eff6ff] flex items-center justify-center transition-colors text-[#1e3a8a] cursor-pointer flex-shrink-0"
                             title="Ubah Peran Pengguna"
                           >
                             <Icon name="edit" className="text-[15px]" />
@@ -681,6 +692,17 @@ export default function Role({ onNavigate }: { onNavigate?: (p: string) => void 
           </div>
         </div>
       )}
+
+      {/* PER-USER DIRECT PERMISSIONS MODAL (Opsi C ala CMMS) */}
+      <UserPermissionsModal
+        userId={permModalUserId}
+        isOpen={permModalUserId !== null}
+        onClose={() => setPermModalUserId(null)}
+        onSaved={(message) => {
+          setToast({ type: "success", message });
+          refetchAudit();
+        }}
+      />
     </Layout>
   );
 }
