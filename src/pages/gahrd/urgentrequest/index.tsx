@@ -57,13 +57,19 @@ export default function CreateUrgentRequestPage() {
     }).catch(err => console.error("Failed to load departments", err));
 
     driverService.getAll({ per_page: 1000 }).then(res => {
-      const available = (res.data || []).filter((d: any) => d.status === "AVAILABLE" || d.status === "available");
-      setDrivers(available);
+      const selectable = (res.data || []).filter((d: any) => {
+        const s = String(d.status || "AVAILABLE").toUpperCase();
+        return s !== "OFF DUTY" && s !== "UNAVAILABLE" && s !== "INACTIVE";
+      });
+      setDrivers(selectable);
     }).catch(err => console.error("Failed to load drivers", err));
 
     vehicleService.getAll({ per_page: 1000 }).then(res => {
-      const available = (res.data || []).filter((v: any) => v.status === "AVAILABLE" || v.status === "available" || v.backendStatus === "Available");
-      setVehicles(available);
+      const selectable = (res.data || []).filter((v: any) => {
+        const s = String(v.backendStatus || v.status || "Available").toUpperCase();
+        return s !== "MAINTENANCE" && s !== "RETIRED" && s !== "DECOMMISSIONED" && s !== "INACTIVE";
+      });
+      setVehicles(selectable);
     }).catch(err => console.error("Failed to load vehicles", err));
   }, []);
 
