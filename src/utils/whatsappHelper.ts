@@ -85,7 +85,18 @@ export function buildApproverWaUrl(req: Partial<FleetRequest> & { id: string | n
 }
 
 /**
- * Polite Indonesian WhatsApp message & link for contacting an assigned Driver.
+ * Direct deep-link to Driver dashboard for a specific request ID.
+ */
+export function buildDriverPortalLink(requestId: string | number): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://ovms.widatra.com";
+  return `${origin}/driver/dashboard?open_request=${requestId}`;
+}
+
+/**
+ * Polite Indonesian WhatsApp message & link for contacting or reminding an assigned Driver.
+ * Supports:
+ * - "reminder" (default): scheduled trip / start KM reminder with deep-link
+ * - "end_km": reminder to fill end odometer KM so the vehicle is freed for next schedule
  */
 export function buildDriverWaUrl(params: {
   name: string;
@@ -93,20 +104,46 @@ export function buildDriverWaUrl(params: {
   requestId: string | number;
   destination?: string;
   schedule?: string;
+  requester?: string;
+  vehicleLabel?: string;
+  mode?: "reminder" | "end_km";
 }): string {
   const greeting = getIndonesianGreeting();
   const parsed = normalizeWhatsAppPhone(params.phone);
-  const details = [
-    params.destination ? `Tujuan: ${params.destination}` : "",
-    params.schedule ? `Jadwal: ${params.schedule}` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const driverLink = buildDriverPortalLink(params.requestId);
+  const driverName = params.name?.trim() || "Driver";
 
-  const message =
-    `Selamat ${greeting} Pak ${params.name}, saya pemohon dari permohonan kendaraan #REQ-${params.requestId} PT Widatra Bhakti` +
-    (details ? ` (${details})` : "") +
-    `. Mohon koordinasinya ya Pak, terima kasih.`;
+  let message: string;
+  if (params.mode === "end_km") {
+    const unitInfo = params.vehicleLabel ? ` (*${params.vehicleLabel}*)` : "";
+    message = [
+      `Selamat ${greeting} Pak ${driverName},`,
+      "",
+      `Mohon bantuannya untuk segera mengisi *KM Akhir* pada perjalanan *#REQ-${params.requestId}*${unitInfo} agar kendaraan dapat segera digunakan untuk jadwal berikutnya.`,
+      "",
+      `Buka langsung melalui tautan berikut:`,
+      driverLink,
+      "",
+      `Terima kasih banyak Pak atas kerjasamanya.`,
+    ].join("\n");
+  } else {
+    const lines = [
+      `Selamat ${greeting} Pak ${driverName},`,
+      "",
+      `Mohon izin mengingatkan penugasan kendaraan *#REQ-${params.requestId}*${params.vehicleLabel ? ` (*${params.vehicleLabel}*)` : ""}:`,
+    ];
+    if (params.requester) lines.push(`• Pemohon: *${params.requester}*`);
+    if (params.destination) lines.push(`• Tujuan: ${params.destination}`);
+    if (params.schedule) lines.push(`• Jadwal: ${params.schedule}`);
+    lines.push(
+      "",
+      `Silakan input *KM Awal* & buka QR Code melalui tautan berikut:`,
+      driverLink,
+      "",
+      `Terima kasih Pak, mohon koordinasinya.`,
+    );
+    message = lines.join("\n");
+  }
 
   const encoded = encodeURIComponent(message);
   return parsed ? `https://wa.me/${parsed.waNumber}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
