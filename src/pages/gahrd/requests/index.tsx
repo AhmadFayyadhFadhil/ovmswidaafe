@@ -183,6 +183,7 @@ export default function GAHRDRequestsPage() {
   const [deleteReason, setDeleteReason] = useState("");
   const [dailyAssignments, setDailyAssignments] = useState<any[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [copiedDriverReqId, setCopiedDriverReqId] = useState<string | number | null>(null);
 
   const isGaTeamAccount = !!(
     user?.nik?.toLowerCase() === "gateam" ||
@@ -1593,13 +1594,21 @@ export default function GAHRDRequestsPage() {
                                 e.stopPropagation();
                                 const link = buildDriverPortalLink(req.id);
                                 navigator.clipboard?.writeText(link).catch(() => {});
-                                alert(`Link Portal Driver disalin:\n${link}`);
+                                setCopiedDriverReqId(req.id);
+                                showToast("Link Portal Driver berhasil disalin!");
+                                setTimeout(() => {
+                                  setCopiedDriverReqId((prev) => (prev === req.id ? null : prev));
+                                }, 2000);
                               }}
-                              className="px-3 h-9 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                              className={`px-3 h-9 border text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer ${
+                                copiedDriverReqId === req.id
+                                  ? "bg-emerald-600 border-emerald-600 text-white"
+                                  : "bg-white hover:bg-emerald-50 border-emerald-200 text-emerald-700"
+                              }`}
                               title="Salin tautan langsung ke Portal Driver"
                             >
-                              <Icon name="content_copy" className="text-[14px]" />
-                              Salin Link Driver
+                              <Icon name={copiedDriverReqId === req.id ? "check" : "content_copy"} className="text-[14px]" />
+                              {copiedDriverReqId === req.id ? "Disalin" : "Salin Link Driver"}
                             </button>
                           </>
                         );
