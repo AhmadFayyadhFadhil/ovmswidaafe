@@ -10,7 +10,7 @@ import { apiClient } from "@/services/api/api";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-import MyAssignmentsPage from "./Assignments";
+import MyAssignmentsPage, { getScheduleDayBadge } from "./Assignments";
 import type { Assignment } from "./Assignments";
 import TripSchedulePage from "./scheldules";
 import type { TripHistory } from "./scheldules";
@@ -46,10 +46,11 @@ function PriBadge({ p }: { p: string }) {
 function RequestCard({
   req, onApprove: _onApprove, onReject: _onReject, onViewDetail,
 }: { req: Assignment; onApprove: (id: string) => void; onReject: (id: string) => void; onViewDetail: (reqId: string) => void }) {
+  const dayBadge = getScheduleDayBadge(req.date);
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-2xl p-5 flex flex-col gap-4 hover:border-[#c7d7f7] hover:shadow-sm transition-all">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <img
             src={req.avatar} alt={req.requesterName}
@@ -60,10 +61,17 @@ function RequestCard({
             <div className="text-[14px] font-bold text-[#0f172a]">
               {req.requesterName}
             </div>
-            <div className="text-[11px] text-[#94a3b8]">{req.department}</div>
+            <div className="text-[11px] text-[#94a3b8]">{req.department} • {req.reqId}</div>
           </div>
         </div>
-        <PriBadge p={req.priority} />
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {dayBadge && (
+            <span className={`inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap ${dayBadge.className}`}>
+              {dayBadge.label}
+            </span>
+          )}
+          <PriBadge p={req.priority} />
+        </div>
       </div>
 
       {/* Destination */}
