@@ -1722,82 +1722,132 @@ export default function GAHRDRequestsPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Waktu Berangkat
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={assignStartTime}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setAssignStartTime(val);
-                        if (val) {
-                          const sDate = new Date(val);
-                          if (!isNaN(sDate.getTime())) {
-                            sDate.setHours(sDate.getHours() + Number(assignDuration || 3));
-                            setAssignEndTime(formatToDatetimeLocal(sDate.toISOString()));
-                          }
-                        }
-                      }}
-                      className="w-full h-10 px-3 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
+                {(() => {
+                  const startDatePart = assignStartTime ? assignStartTime.slice(0, 10) : "";
+                  const startTimePart = assignStartTime && assignStartTime.length >= 16 ? assignStartTime.slice(11, 16) : "";
+                  const endDatePart = assignEndTime ? assignEndTime.slice(0, 10) : "";
+                  const endTimePart = assignEndTime && assignEndTime.length >= 16 ? assignEndTime.slice(11, 16) : "";
 
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Estimasi Durasi (Jam)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        min="1"
-                        max="72"
-                        value={assignDuration}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setAssignDuration(val);
-                          if (assignStartTime && Number(val) > 0) {
-                            const sDate = new Date(assignStartTime);
-                            if (!isNaN(sDate.getTime())) {
-                              sDate.setHours(sDate.getHours() + Number(val));
-                              setAssignEndTime(formatToDatetimeLocal(sDate.toISOString()));
-                            }
-                          }
-                        }}
-                        className="w-full h-10 pl-3 pr-10 border border-slate-200 rounded-xl text-[12.5px] font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
-                        Jam
-                      </span>
+                  const updateStart = (datePart: string, timePart: string) => {
+                    if (!datePart) {
+                      setAssignStartTime("");
+                      return;
+                    }
+                    const nextVal = `${datePart}T${timePart || "08:00"}`;
+                    setAssignStartTime(nextVal);
+                    const sDate = new Date(nextVal);
+                    if (!isNaN(sDate.getTime())) {
+                      sDate.setHours(sDate.getHours() + Number(assignDuration || 3));
+                      setAssignEndTime(formatToDatetimeLocal(sDate.toISOString()));
+                    }
+                  };
+
+                  const updateEnd = (datePart: string, timePart: string) => {
+                    if (!datePart) {
+                      setAssignEndTime("");
+                      return;
+                    }
+                    const nextVal = `${datePart}T${timePart || "17:00"}`;
+                    setAssignEndTime(nextVal);
+                    if (assignStartTime) {
+                      const sDate = new Date(assignStartTime);
+                      const eDate = new Date(nextVal);
+                      if (!isNaN(sDate.getTime()) && !isNaN(eDate.getTime()) && eDate > sDate) {
+                        const diffHours = Math.max(1, Math.round((eDate.getTime() - sDate.getTime()) / (1000 * 60 * 60)));
+                        setAssignDuration(String(diffHours));
+                      }
+                    }
+                  };
+
+                  return (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Waktu Berangkat
+                          </label>
+                          <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-1.5">
+                            <input
+                              type="date"
+                              value={startDatePart}
+                              onChange={(e) => updateStart(e.target.value, startTimePart || "08:00")}
+                              className="w-full min-w-0 h-10 px-2.5 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <TimeInput24
+                              value={startTimePart}
+                              onChange={(val) => {
+                                if (val.length === 5) updateStart(startDatePart || endDatePart, val);
+                                else if (!val && startDatePart) setAssignStartTime(`${startDatePart}T00:00`);
+                              }}
+                              placeholder="08:00"
+                              align="left"
+                              className="w-full h-10 pl-2.5 pr-7 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Estimasi Jam Selesai
+                          </label>
+                          <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-1.5">
+                            <input
+                              type="date"
+                              min={startDatePart || undefined}
+                              value={endDatePart}
+                              onChange={(e) => updateEnd(e.target.value, endTimePart || "17:00")}
+                              className="w-full min-w-0 h-10 px-2.5 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <TimeInput24
+                              value={endTimePart}
+                              onChange={(val) => {
+                                if (val.length === 5) updateEnd(endDatePart || startDatePart, val);
+                                else if (!val && endDatePart) setAssignEndTime(`${endDatePart}T00:00`);
+                              }}
+                              placeholder="17:00"
+                              align="right"
+                              className="w-full h-10 pl-2.5 pr-7 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] font-bold text-slate-700">
+                            Estimasi Durasi
+                          </label>
+                          <div className="relative w-28">
+                            <input
+                              type="number"
+                              min="1"
+                              max="72"
+                              value={assignDuration}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAssignDuration(val);
+                                if (assignStartTime && Number(val) > 0) {
+                                  const sDate = new Date(assignStartTime);
+                                  if (!isNaN(sDate.getTime())) {
+                                    sDate.setHours(sDate.getHours() + Number(val));
+                                    setAssignEndTime(formatToDatetimeLocal(sDate.toISOString()));
+                                  }
+                                }
+                              }}
+                              className="w-full h-9 pl-3 pr-10 border border-slate-200 rounded-xl text-[12.5px] font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                              Jam
+                            </span>
+                          </div>
+                        </div>
+                        <span className="text-[10.5px] text-slate-500">
+                          Format 24 jam (WIB), otomatis sinkron dengan durasi.
+                        </span>
+                      </div>
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Estimasi Jam Selesai
-                    </label>
-                    <input
-                      type="datetime-local"
-                      min={assignStartTime || undefined}
-                      value={assignEndTime}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setAssignEndTime(val);
-                        if (assignStartTime && val) {
-                          const sDate = new Date(assignStartTime);
-                          const eDate = new Date(val);
-                          if (!isNaN(sDate.getTime()) && !isNaN(eDate.getTime()) && eDate > sDate) {
-                            const diffHours = Math.max(1, Math.round((eDate.getTime() - sDate.getTime()) / (1000 * 60 * 60)));
-                            setAssignDuration(String(diffHours));
-                          }
-                        }
-                      }}
-                      className="w-full h-10 px-3 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
 
               {/* Konfirmasi Prioritas */}
