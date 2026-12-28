@@ -10,7 +10,7 @@ import { apiClient } from "@/services/api/api";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-import MyAssignmentsPage from "./Assignments";
+import MyAssignmentsPage, { getScheduleDayBadge } from "./Assignments";
 import type { Assignment } from "./Assignments";
 import TripSchedulePage from "./scheldules";
 import type { TripHistory } from "./scheldules";
@@ -46,10 +46,11 @@ function PriBadge({ p }: { p: string }) {
 function RequestCard({
   req, onApprove: _onApprove, onReject: _onReject, onViewDetail,
 }: { req: Assignment; onApprove: (id: string) => void; onReject: (id: string) => void; onViewDetail: (reqId: string) => void }) {
+  const dayBadge = getScheduleDayBadge(req.date);
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-2xl p-5 flex flex-col gap-4 hover:border-[#c7d7f7] hover:shadow-sm transition-all">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <img
             src={req.avatar} alt={req.requesterName}
@@ -60,10 +61,17 @@ function RequestCard({
             <div className="text-[14px] font-bold text-[#0f172a]">
               {req.requesterName}
             </div>
-            <div className="text-[11px] text-[#94a3b8]">{req.department}</div>
+            <div className="text-[11px] text-[#94a3b8]">{req.department} • {req.reqId}</div>
           </div>
         </div>
-        <PriBadge p={req.priority} />
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {dayBadge && (
+            <span className={`inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap ${dayBadge.className}`}>
+              {dayBadge.label}
+            </span>
+          )}
+          <PriBadge p={req.priority} />
+        </div>
       </div>
 
       {/* Destination */}
@@ -762,10 +770,27 @@ export default function DriverDashboard() {
   });
 
   const getTripSortTime = (t: any): number => {
+    const isSpecialSplit = t.trip_mode === 'split_drop_pickup';
+    const hasItineraries = Array.isArray(t.itineraries) && t.itineraries.length > 0;
+
+    // Prioritize raw ISO/SQL startTime for normal single-day trips so Indonesian display strings in t.date don't yield NaN
+    if (!isSpecialSplit && !hasItineraries) {
+      const rawStart = t.startTime || t.rawStartTime || t.start_time;
+      if (rawStart) {
+        const normalized = String(rawStart).trim().replace(" ", "T");
+        const parsed = Date.parse(normalized);
+        if (!isNaN(parsed)) return parsed;
+      }
+    }
+
     let dateStr = t.date || "";
     let timeStr = t.time || "00:00";
 
-    if (t.trip_mode === 'split_drop_pickup') {
+    if (isSpecialSplit) {
+      const rawStart = t.startTime || t.rawStartTime || t.start_time;
+      if (rawStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawStart).trim())) {
+        dateStr = String(rawStart).trim().slice(0, 10);
+      }
       const isRet = String(t.return_driver_id) === String(user?.id) || String(t.return_driver?.id) === String(user?.id);
       const isDep = String(t.driverId) === String(user?.id) || String(t.driver_id) === String(user?.id);
 
@@ -774,7 +799,7 @@ export default function DriverDashboard() {
       } else {
         timeStr = t.time || "00:00";
       }
-    } else if (Array.isArray(t.itineraries) && t.itineraries.length > 0) {
+    } else if (hasItineraries) {
       const myIt = t.itineraries.find((it: any) => String(it.driver_id) === String(user?.id) && it.status !== 'completed')
         || t.itineraries.find((it: any) => String(it.driver_id) === String(user?.id));
       if (myIt) {
@@ -797,7 +822,7 @@ export default function DriverDashboard() {
 
     const cleanTime = (timeStr || "00:00").substring(0, 5);
     const parsed = Date.parse(`${isoDate}T${cleanTime}:00`);
-    return isNaN(parsed) ? 0 : parsed;
+    return isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
   };
 
   const sortedActiveTrips = [...activeTrips].sort((a, b) => {

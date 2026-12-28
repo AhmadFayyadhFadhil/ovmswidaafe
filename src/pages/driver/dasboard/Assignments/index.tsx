@@ -46,6 +46,31 @@ function ReqIdBadge({ id }: { id: string }) {
   );
 }
 
+export function getScheduleDayBadge(dateStr?: string): { label: string; className: string } | null {
+  if (!dateStr) return null;
+  const raw = String(dateStr).trim();
+  if (!raw) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target: Date | null = null;
+  if (/^today$/i.test(raw)) {
+    target = today;
+  } else if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const [y, m, d] = raw.slice(0, 10).split("-").map(Number);
+    target = new Date(y, m - 1, d);
+  } else if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(raw)) {
+    const [d, m, y] = raw.split(/[-/]/).map(Number);
+    target = new Date(y, m - 1, d);
+  }
+  if (!target || isNaN(target.getTime())) return null;
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return { label: "HARI INI", className: "bg-emerald-600 text-white border border-emerald-700" };
+  if (diffDays === 1) return { label: "BESOK", className: "bg-amber-100 text-amber-800 border border-amber-300" };
+  if (diffDays < 0) return { label: "LEWAT JADWAL", className: "bg-rose-100 text-rose-700 border border-rose-300" };
+  const months = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+  return { label: `${String(target.getDate()).padStart(2, "0")} ${months[target.getMonth()]}`, className: "bg-slate-100 text-slate-600 border border-slate-200" };
+}
+
 function AssignmentCard({
   req, onViewDetail, onCompleteTrip
 }: {
@@ -59,6 +84,7 @@ function AssignmentCard({
 }) {
   const cleanReqId = req.reqId.replace('#REQ-', '');
   const isOngoing = req.tripStatus === "on_going";
+  const dayBadge = getScheduleDayBadge(req.date);
 
   return (
     <div className="bg-white border border-[#e2e8f0] rounded-2xl flex flex-col overflow-hidden hover:border-[#c7d7f7] hover:shadow-sm transition-all">
@@ -78,7 +104,14 @@ function AssignmentCard({
             </div>
           </div>
           <div className="flex flex-col items-end gap-1.5">
-            <PriBadge p={req.priority} />
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {dayBadge && (
+                <span className={`inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap ${dayBadge.className}`}>
+                  {dayBadge.label}
+                </span>
+              )}
+              <PriBadge p={req.priority} />
+            </div>
             <ReqIdBadge id={req.reqId} />
           </div>
         </div>

@@ -560,5 +560,13 @@ export const requestService = {
     const res = await apiClient.post<any>(`${ENDPOINTS.REQUESTS}/check-availability`, payload);
     return res.data?.data;
   },
+  resetStart: async (id: string | number, reason: string): Promise<ApiResponse<FleetRequest>> => {
+    requestCache = null;
+    const res = await apiClient.post<any>(`${ENDPOINTS.REQUESTS}/${id}/reset-start`, { reason });
+    return {
+      data: mapRequestFromBackend(res.data?.data),
+      message: res.data?.message,
+    };
+  },
 };
 
