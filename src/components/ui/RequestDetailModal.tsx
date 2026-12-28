@@ -38,6 +38,9 @@ export function RequestDetailModal({
   const [linkCopied, setLinkCopied] = useState(false);
   const [isSavingStartKm, setIsSavingStartKm] = useState(false);
   const [isEditingStartKm, setIsEditingStartKm] = useState(false);
+  const [showResetStart, setShowResetStart] = useState(false);
+  const [resetReason, setResetReason] = useState("");
+  const [isResettingStart, setIsResettingStart] = useState(false);
   const [alertModal, setAlertModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -1369,6 +1372,120 @@ export function RequestDetailModal({
                     </div>
                   </div>
                 )}
+                {(() => {
+                  const userRoles = Array.isArray(user?.roles)
+                    ? user.roles.map((r: any) => String(r?.name || r).toLowerCase())
+                    : [];
+                  const isAdminOrGa = Boolean(
+                    user && (
+                      user.role === 'admin' ||
+                      user.role === 'gahrd' ||
+                      userRoles.includes('admin') ||
+                      userRoles.includes('ga')
+                    )
+                  );
+                  const rawSt = String(request.rawStatus || request.status || '').toLowerCase();
+                  const hasStarted =
+                    rawSt === 'on_going' ||
+                    Boolean(startKm && Number(startKm) > 0) ||
+                    Boolean(request.security_checked_out_at) ||
+                    Boolean(request.departure_checked_out_at);
+                  const canResetStart = isAdminOrGa && !request.is_external && !['completed', 'cancelled', 'rejected'].includes(rawSt) && hasStarted;
+                  if (!canResetStart) return null;
+
+                  const handleConfirmReset = async () => {
+                    const reason = resetReason.trim();
+                    if (reason.length < 3) {
+                      setAlertModal({
+                        isOpen: true,
+                        title: "Alasan Wajib Diisi",
+                        message: "Tuliskan alasan singkat (minimal 3 karakter) mengapa perjalanan ini direset ke Terjadwal.",
+                        variant: "warning",
+                      });
+                      return;
+                    }
+                    setIsResettingStart(true);
+                    try {
+                      await requestService.resetStart(request.id, reason);
+                      setLocalStartKm(null);
+                      setStartKmInput("");
+                      setShowResetStart(false);
+                      setResetReason("");
+                      setAlertModal({
+                        isOpen: true,
+                        title: "Berhasil Direset",
+                        message: "Status dikembalikan ke Terjadwal & KM Awal telah dibersihkan. Halaman akan dimuat ulang.",
+                        variant: "success",
+                        onDismiss: () => {
+                          onClose();
+                          window.location.reload();
+                        },
+                      });
+                    } catch (err: any) {
+                      setAlertModal({
+                        isOpen: true,
+                        title: "Gagal Mereset Status",
+                        message: err?.response?.data?.message || err?.message || "Terjadi kesalahan saat mereset status perjalanan.",
+                        variant: "danger",
+                      });
+                    } finally {
+                      setIsResettingStart(false);
+                    }
+                  };
+
+                  return (
+                    <div className="pt-3 border-t border-slate-200/80">
+                      {!showResetStart ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowResetStart(true)}
+                          className="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Icon name="restart_alt" className="text-[16px]" />
+                          Reset ke Terjadwal (Salah Mulai)
+                        </button>
+                      ) : (
+                        <div className="bg-rose-50/80 border border-rose-200 rounded-xl p-3 space-y-2">
+                          <div className="text-[11px] font-extrabold text-rose-800 flex items-center gap-1.5">
+                            <Icon name="warning" className="text-[15px]" />
+                            Reset Status & KM Awal
+                          </div>
+                          <p className="text-[10.5px] text-rose-700 leading-snug">
+                            Status akan kembali ke <strong>Terjadwal</strong> dan KM Awal / scan berangkat dibersihkan agar trip lain tidak terkunci.
+                          </p>
+                          <textarea
+                            rows={2}
+                            value={resetReason}
+                            onChange={(e) => setResetReason(e.target.value)}
+                            placeholder="Contoh: Driver salah klik mulai di tiket besok..."
+                            className="w-full px-2.5 py-1.5 text-[11.5px] border border-rose-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={isResettingStart}
+                              onClick={() => {
+                                setShowResetStart(false);
+                                setResetReason("");
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-bold hover:bg-slate-50 cursor-pointer"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isResettingStart}
+                              onClick={handleConfirmReset}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                            >
+                              {isResettingStart ? "Mereset..." : "Ya, Reset"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
               {/* QR Code Gate Pass & Odometer KM Gating */}
               {(() => {

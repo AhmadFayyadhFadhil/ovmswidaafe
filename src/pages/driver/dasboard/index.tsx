@@ -770,10 +770,27 @@ export default function DriverDashboard() {
   });
 
   const getTripSortTime = (t: any): number => {
+    const isSpecialSplit = t.trip_mode === 'split_drop_pickup';
+    const hasItineraries = Array.isArray(t.itineraries) && t.itineraries.length > 0;
+
+    // Prioritize raw ISO/SQL startTime for normal single-day trips so Indonesian display strings in t.date don't yield NaN
+    if (!isSpecialSplit && !hasItineraries) {
+      const rawStart = t.startTime || t.rawStartTime || t.start_time;
+      if (rawStart) {
+        const normalized = String(rawStart).trim().replace(" ", "T");
+        const parsed = Date.parse(normalized);
+        if (!isNaN(parsed)) return parsed;
+      }
+    }
+
     let dateStr = t.date || "";
     let timeStr = t.time || "00:00";
 
-    if (t.trip_mode === 'split_drop_pickup') {
+    if (isSpecialSplit) {
+      const rawStart = t.startTime || t.rawStartTime || t.start_time;
+      if (rawStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawStart).trim())) {
+        dateStr = String(rawStart).trim().slice(0, 10);
+      }
       const isRet = String(t.return_driver_id) === String(user?.id) || String(t.return_driver?.id) === String(user?.id);
       const isDep = String(t.driverId) === String(user?.id) || String(t.driver_id) === String(user?.id);
 
@@ -782,7 +799,7 @@ export default function DriverDashboard() {
       } else {
         timeStr = t.time || "00:00";
       }
-    } else if (Array.isArray(t.itineraries) && t.itineraries.length > 0) {
+    } else if (hasItineraries) {
       const myIt = t.itineraries.find((it: any) => String(it.driver_id) === String(user?.id) && it.status !== 'completed')
         || t.itineraries.find((it: any) => String(it.driver_id) === String(user?.id));
       if (myIt) {
@@ -805,7 +822,7 @@ export default function DriverDashboard() {
 
     const cleanTime = (timeStr || "00:00").substring(0, 5);
     const parsed = Date.parse(`${isoDate}T${cleanTime}:00`);
-    return isNaN(parsed) ? 0 : parsed;
+    return isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
   };
 
   const sortedActiveTrips = [...activeTrips].sort((a, b) => {
