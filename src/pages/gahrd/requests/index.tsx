@@ -10,7 +10,12 @@ import { useAuthContext } from "@/auth/authContext";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { GaTeamApproverMasterModal } from "@/components/ui/GaTeamApproverMasterModal";
 import { TimeInput24 } from "@/components/ui/TimeInput24";
-import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
+import {
+  buildApproverApprovalLink,
+  buildApproverWaUrl,
+  buildDriverPortalLink,
+  buildDriverWaUrl,
+} from "@/utils/whatsappHelper";
 import { formatRequestTimeRange } from "@/utils/formatDate";
 import { apiClient } from "@/services/api/api";
 
@@ -178,6 +183,7 @@ export default function GAHRDRequestsPage() {
   const [deleteReason, setDeleteReason] = useState("");
   const [dailyAssignments, setDailyAssignments] = useState<any[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [copiedDriverReqId, setCopiedDriverReqId] = useState<string | number | null>(null);
 
   const isGaTeamAccount = !!(
     user?.nik?.toLowerCase() === "gateam" ||
@@ -1533,6 +1539,81 @@ export default function GAHRDRequestsPage() {
                         </button>
                       )}
 
+                      {(() => {
+                        const resolvedDriverName =
+                          req.driver?.name ||
+                          (req.driverName && req.driverName !== "Not Assigned" ? req.driverName : "");
+                        const resolvedDriverId = req.driver?.id || req.driverId || req.driver_id;
+                        const statusKey = String(req.rawStatus || req.status || "").toLowerCase();
+                        const canRemindDriver =
+                          !!resolvedDriverName &&
+                          !req.is_external &&
+                          (statusKey === "driver_assigned" ||
+                            statusKey === "scheduled" ||
+                            statusKey === "on_going" ||
+                            statusKey === "approved");
+                        if (!canRemindDriver) return null;
+
+                        const isOnGoing = statusKey === "on_going";
+                        const matchedDriver =
+                          drivers.find((d) => resolvedDriverId && String(d.id) === String(resolvedDriverId)) ||
+                          drivers.find((d) => d.name?.toLowerCase() === resolvedDriverName.toLowerCase());
+                        const driverPhone = req.driver?.phone || req.driverPhone || matchedDriver?.phone || null;
+                        const unitLabel = [
+                          req.vehicle?.name || req.vehicleModel,
+                          req.vehicle?.plate_number || req.vehiclePlate,
+                        ]
+                          .filter((x) => x && x !== "Not Assigned")
+                          .join(" - ");
+                        const driverWaUrl = buildDriverWaUrl({
+                          name: resolvedDriverName,
+                          phone: driverPhone,
+                          requestId: req.id,
+                          requester: req.employee || req.requester,
+                          destination: req.destination,
+                          schedule: [req.date, req.time ? `${req.time} WIB` : ""].filter(Boolean).join(", "),
+                          vehicleLabel: unitLabel || undefined,
+                          mode: isOnGoing ? "end_km" : "reminder",
+                        });
+                        return (
+                          <>
+                            <a
+                              href={driverWaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-4 h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                              title={isOnGoing ? "Ingatkan driver via WA untuk mengisi KM Akhir" : "Ingatkan jadwal penugasan ke driver via WA"}
+                            >
+                              <Icon name="chat" className="text-[15px]" />
+                              {isOnGoing ? "Ingatkan KM Akhir (WA)" : "Ingatkan Driver (WA)"}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const link = buildDriverPortalLink(req.id);
+                                navigator.clipboard?.writeText(link).catch(() => {});
+                                setCopiedDriverReqId(req.id);
+                                showToast("Link Portal Driver berhasil disalin!");
+                                setTimeout(() => {
+                                  setCopiedDriverReqId((prev) => (prev === req.id ? null : prev));
+                                }, 2000);
+                              }}
+                              className={`px-3 h-9 border text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer ${
+                                copiedDriverReqId === req.id
+                                  ? "bg-emerald-600 border-emerald-600 text-white"
+                                  : "bg-white hover:bg-emerald-50 border-emerald-200 text-emerald-700"
+                              }`}
+                              title="Salin tautan langsung ke Portal Driver"
+                            >
+                              <Icon name={copiedDriverReqId === req.id ? "check" : "content_copy"} className="text-[14px]" />
+                              {copiedDriverReqId === req.id ? "Disalin" : "Salin Link Driver"}
+                            </button>
+                          </>
+                        );
+                      })()}
+
                       {showCancel && (
                         <button
                           onClick={(e) => {
@@ -2612,12 +2693,33 @@ export default function GAHRDRequestsPage() {
                             {(() => {
                               const chosen = vehicles.find(v => String(v.id) === String(selectedVehicleId));
                               if (chosen?.active_trip_info) {
+                                const prevInfo = chosen.active_trip_info;
+                                const prevDriver = drivers.find((d) => String(d.id) === String(prevInfo.driver_id)) ||
+                                  drivers.find((d) => d.name?.toLowerCase() === String(prevInfo.driver_name || "").toLowerCase());
+                                const remindPrevUrl = buildDriverWaUrl({
+                                  name: prevInfo.driver_name || "Driver",
+                                  phone: prevInfo.driver_phone || prevDriver?.phone || null,
+                                  requestId: prevInfo.request_id,
+                                  vehicleLabel: `${chosen.model || chosen.name} (${chosen.plate || chosen.plate_number})`,
+                                  mode: "end_km",
+                                });
                                 return (
-                                  <div className="mt-1.5 p-2 bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-900 flex items-start gap-1.5 leading-snug">
-                                    <Icon name="info" className="text-amber-600 text-[14px] shrink-0 mt-0.5" />
-                                    <span>
-                                      <strong>Catatan Antrean:</strong> Mobil ini masih aktif pada <strong>#REQ-{chosen.active_trip_info.request_id}</strong> (Driver: {chosen.active_trip_info.driver_name}). Penugasan tetap dapat dijadwalkan, namun driver baru dapat memulai KM Awal setelah KM Akhir perjalanan sebelumnya dicatat.
-                                    </span>
+                                  <div className="mt-1.5 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-900 space-y-2 leading-snug">
+                                    <div className="flex items-start gap-1.5">
+                                      <Icon name="info" className="text-amber-600 text-[14px] shrink-0 mt-0.5" />
+                                      <span>
+                                        <strong>Catatan Antrean:</strong> Mobil ini masih aktif pada <strong>#REQ-{prevInfo.request_id}</strong> (Driver: {prevInfo.driver_name}). Penugasan tetap dapat dijadwalkan, namun driver baru dapat memulai KM Awal setelah KM Akhir perjalanan sebelumnya dicatat.
+                                      </span>
+                                    </div>
+                                    <a
+                                      href={remindPrevUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-xs"
+                                    >
+                                      <Icon name="chat" className="text-[13px]" />
+                                      Ingatkan {prevInfo.driver_name} isi KM Akhir (WA)
+                                    </a>
                                   </div>
                                 );
                               }
