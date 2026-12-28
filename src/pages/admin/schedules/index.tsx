@@ -35,22 +35,30 @@ const MONTH_NAMES = [
 
 const WEEK_DAYS_SHORT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Ming"];
 
-function parseToDate(dateStr: string): Date | null {
+function parseToDate(dateStr?: string | null): Date | null {
   if (!dateStr) return null;
-  if (dateStr.includes("T") || /^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
-    const d = new Date(dateStr);
+  const s = String(dateStr).trim();
+  if (!s) return null;
+  if (s.includes("T") || /^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const normalized = s.includes(" ") && !s.includes("T") ? s.replace(" ", "T") : s;
+    const d = new Date(normalized);
     return isNaN(d.getTime()) ? null : d;
   }
-  const parts = dateStr.split("-");
+  const slashParts = s.split("/");
+  if (slashParts.length === 3) {
+    const d = new Date(`${slashParts[2]}-${slashParts[1]}-${slashParts[0]}T00:00:00`);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const parts = s.split("-");
   if (parts.length === 3) {
     if (parts[0].length === 4) {
-      const d = new Date(`${parts[0]}-${parts[1]}-${parts[2]}`);
+      const d = new Date(`${parts[0]}-${parts[1]}-${parts[2]}T00:00:00`);
       return isNaN(d.getTime()) ? null : d;
     }
-    const d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+    const d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}T00:00:00`);
     return isNaN(d.getTime()) ? null : d;
   }
-  const d = new Date(dateStr);
+  const d = new Date(s);
   return isNaN(d.getTime()) ? null : d;
 }
 
@@ -159,7 +167,8 @@ export default function Schedule({ onNavigate }: { onNavigate?: (page: string) =
           }
 
           const itDate = parseToDate(it.date);
-          const dateStr = itDate ? formatDateToYYYYMMDD(itDate) : (r.date || "");
+          const fallbackDate = parseToDate(r.startTime || r.rawStartTime || r.start_time || r.date);
+          const dateStr = itDate ? formatDateToYYYYMMDD(itDate) : (fallbackDate ? formatDateToYYYYMMDD(fallbackDate) : "");
           const itDest = it.morning_destination || it.afternoon_destination || r.destination || r.purpose || "";
 
           events.push({
@@ -175,8 +184,8 @@ export default function Schedule({ onNavigate }: { onNavigate?: (page: string) =
             destination: itDest,
             purpose: r.purpose || itDest,
             dateStr: dateStr,
-            startTime: r.start_time || "08:00",
-            endTime: r.end_time || "17:00",
+            startTime: r.startTime || r.start_time || r.time || "08:00",
+            endTime: r.rawEndTime || r.end_time || r.endTime || "17:00",
             status: itStatus,
             priority: r.priority || "NORMAL",
             rawRequest: r,
@@ -184,7 +193,7 @@ export default function Schedule({ onNavigate }: { onNavigate?: (page: string) =
         });
       } else {
         // Single-day trip request
-        const d = parseToDate(r.date || r.start_time);
+        const d = parseToDate(r.startTime || r.rawStartTime || r.start_time || r.date);
         const dateStr = d ? formatDateToYYYYMMDD(d) : "";
 
         events.push({
@@ -200,8 +209,8 @@ export default function Schedule({ onNavigate }: { onNavigate?: (page: string) =
           destination: r.destination || r.purpose || "",
           purpose: r.purpose || r.destination || "",
           dateStr: dateStr,
-          startTime: r.start_time || "08:00",
-          endTime: r.end_time || "17:00",
+          startTime: r.startTime || r.start_time || r.time || "08:00",
+          endTime: r.rawEndTime || r.end_time || r.endTime || "17:00",
           status: itemStatus,
           priority: r.priority || "NORMAL",
           rawRequest: r,
