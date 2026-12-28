@@ -1538,55 +1538,72 @@ export default function GAHRDRequestsPage() {
                         </button>
                       )}
 
-                      {req.driver?.name &&
-                        !req.is_external &&
-                        (req.rawStatus === "driver_assigned" || req.rawStatus === "on_going") && (() => {
-                          const isOnGoing = req.rawStatus === "on_going";
-                          const matchedDriver = drivers.find((d) => String(d.id) === String(req.driver?.id));
-                          const driverPhone = req.driver?.phone || matchedDriver?.phone || null;
-                          const unitLabel = [req.vehicle?.name || req.vehicleModel, req.vehicle?.plate_number || req.vehiclePlate]
-                            .filter((x) => x && x !== "Not Assigned")
-                            .join(" - ");
-                          const driverWaUrl = buildDriverWaUrl({
-                            name: req.driver.name,
-                            phone: driverPhone,
-                            requestId: req.id,
-                            requester: req.employee || req.requester,
-                            destination: req.destination,
-                            schedule: [req.date, req.time ? `${req.time} WIB` : ""].filter(Boolean).join(", "),
-                            vehicleLabel: unitLabel || undefined,
-                            mode: isOnGoing ? "end_km" : "reminder",
-                          });
-                          return (
-                            <>
-                              <a
-                                href={driverWaUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="px-4 h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                                title={isOnGoing ? "Ingatkan driver via WA untuk mengisi KM Akhir" : "Ingatkan jadwal penugasan ke driver via WA"}
-                              >
-                                <Icon name="chat" className="text-[15px]" />
-                                {isOnGoing ? "Ingatkan KM Akhir (WA)" : "Ingatkan Driver (WA)"}
-                              </a>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const link = buildDriverPortalLink(req.id);
-                                  navigator.clipboard?.writeText(link).catch(() => {});
-                                  alert(`Link Portal Driver disalin:\n${link}`);
-                                }}
-                                className="px-3 h-9 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
-                                title="Salin tautan langsung ke Portal Driver"
-                              >
-                                <Icon name="content_copy" className="text-[14px]" />
-                                Salin Link Driver
-                              </button>
-                            </>
-                          );
-                        })()}
+                      {(() => {
+                        const resolvedDriverName =
+                          req.driver?.name ||
+                          (req.driverName && req.driverName !== "Not Assigned" ? req.driverName : "");
+                        const resolvedDriverId = req.driver?.id || req.driverId || req.driver_id;
+                        const statusKey = String(req.rawStatus || req.status || "").toLowerCase();
+                        const canRemindDriver =
+                          !!resolvedDriverName &&
+                          !req.is_external &&
+                          (statusKey === "driver_assigned" ||
+                            statusKey === "scheduled" ||
+                            statusKey === "on_going" ||
+                            statusKey === "approved");
+                        if (!canRemindDriver) return null;
+
+                        const isOnGoing = statusKey === "on_going";
+                        const matchedDriver =
+                          drivers.find((d) => resolvedDriverId && String(d.id) === String(resolvedDriverId)) ||
+                          drivers.find((d) => d.name?.toLowerCase() === resolvedDriverName.toLowerCase());
+                        const driverPhone = req.driver?.phone || req.driverPhone || matchedDriver?.phone || null;
+                        const unitLabel = [
+                          req.vehicle?.name || req.vehicleModel,
+                          req.vehicle?.plate_number || req.vehiclePlate,
+                        ]
+                          .filter((x) => x && x !== "Not Assigned")
+                          .join(" - ");
+                        const driverWaUrl = buildDriverWaUrl({
+                          name: resolvedDriverName,
+                          phone: driverPhone,
+                          requestId: req.id,
+                          requester: req.employee || req.requester,
+                          destination: req.destination,
+                          schedule: [req.date, req.time ? `${req.time} WIB` : ""].filter(Boolean).join(", "),
+                          vehicleLabel: unitLabel || undefined,
+                          mode: isOnGoing ? "end_km" : "reminder",
+                        });
+                        return (
+                          <>
+                            <a
+                              href={driverWaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-4 h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                              title={isOnGoing ? "Ingatkan driver via WA untuk mengisi KM Akhir" : "Ingatkan jadwal penugasan ke driver via WA"}
+                            >
+                              <Icon name="chat" className="text-[15px]" />
+                              {isOnGoing ? "Ingatkan KM Akhir (WA)" : "Ingatkan Driver (WA)"}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const link = buildDriverPortalLink(req.id);
+                                navigator.clipboard?.writeText(link).catch(() => {});
+                                alert(`Link Portal Driver disalin:\n${link}`);
+                              }}
+                              className="px-3 h-9 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-bold rounded-xl active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                              title="Salin tautan langsung ke Portal Driver"
+                            >
+                              <Icon name="content_copy" className="text-[14px]" />
+                              Salin Link Driver
+                            </button>
+                          </>
+                        );
+                      })()}
 
                       {showCancel && (
                         <button
