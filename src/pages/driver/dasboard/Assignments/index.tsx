@@ -47,7 +47,7 @@ function ReqIdBadge({ id }: { id: string }) {
 }
 
 function AssignmentCard({
-  req, onViewDetail
+  req, onViewDetail, onCompleteTrip
 }: {
   req: Assignment;
   isPending?: boolean;
