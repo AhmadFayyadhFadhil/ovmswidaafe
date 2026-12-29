@@ -935,6 +935,9 @@ export default function DriverDashboard() {
       if (members.length > 1) {
         const ids = members.map((m) => `#${m.id}`).sort().join(", ");
         pooledLabel = `Gabungan (${members.length}): ${ids}`;
+        if (members.some((m) => String(m.rawStatus || "").toLowerCase() === "on_going")) {
+          tripStatusVal = "on_going";
+        }
       }
     }
 
