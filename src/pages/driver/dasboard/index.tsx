@@ -105,12 +105,31 @@ function RequestCard({
         </div>
       </div>
 
+      {req.pooledLabel && (
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold self-start">
+          <Icon name="groups" className="text-[14px]" />
+          <span>{req.pooledLabel}</span>
+        </div>
+      )}
+
       {/* Actions */}
       <div className="flex items-center justify-between pt-2 border-t border-[#f1f5f9]">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 text-green-700 border border-green-200 text-[11.5px] font-bold rounded-lg">
-          <Icon name="check_circle" className="text-[14px]" />
-          Terjadwal
-        </span>
+        {req.tripStatus === "on_going" ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="sync" className="text-[14px] animate-spin" />
+            Sedang Berjalan
+          </span>
+        ) : req.tripStatus === "completed" ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="check_circle" className="text-[14px]" />
+            Selesai
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 text-green-700 border border-green-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="check_circle" className="text-[14px]" />
+            Terjadwal
+          </span>
+        )}
         <button
           onClick={() => onViewDetail(req.reqId.replace('#REQ-', ''))}
           className="h-9 px-4 bg-[#2563eb] text-white text-[12px] font-bold rounded-xl hover:bg-[#1d4ed8] active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
@@ -909,6 +928,16 @@ export default function DriverDashboard() {
       }
     }
 
+    const poolGroupId = r.pool_group_id ? String(r.pool_group_id) : undefined;
+    let pooledLabel: string | undefined;
+    if (poolGroupId) {
+      const members = sortedActiveTrips.filter((t) => t.pool_group_id && String(t.pool_group_id) === poolGroupId);
+      if (members.length > 1) {
+        const ids = members.map((m) => `#${m.id}`).sort().join(", ");
+        pooledLabel = `Gabungan (${members.length}): ${ids}`;
+      }
+    }
+
     return {
       id: asg?.id || String(r.id),
       avatar,
@@ -923,6 +952,8 @@ export default function DriverDashboard() {
       purpose: r.purpose || "Operational Trip",
       tripStatus: tripStatusVal,
       requestId: String(r.id),
+      poolGroupId,
+      pooledLabel,
     };
   });
 

@@ -15,6 +15,8 @@ export interface Assignment {
   purpose: string;
   tripStatus?: string; // e.g. "driver_assigned", "on_going", etc.
   requestId?: string;
+  poolGroupId?: string;
+  pooledLabel?: string;
 }
 
 interface MyAssignmentsPageProps {
@@ -115,6 +117,13 @@ function AssignmentCard({
             <ReqIdBadge id={req.reqId} />
           </div>
         </div>
+
+        {req.pooledLabel && (
+          <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold">
+            <Icon name="groups" className="text-[14px]" />
+            <span>{req.pooledLabel}</span>
+          </div>
+        )}
 
         <div className="bg-[#f8faff] border border-[#e5eeff] rounded-xl px-3 py-2.5 flex items-center gap-2 mb-4">
           <div className="w-7 h-7 bg-[#eff4ff] rounded-lg flex items-center justify-center flex-shrink-0">
