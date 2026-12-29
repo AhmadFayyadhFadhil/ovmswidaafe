@@ -10,7 +10,7 @@ import { apiClient } from "@/services/api/api";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-import MyAssignmentsPage, { getScheduleDayBadge } from "./Assignments";
+import MyAssignmentsPage, { getScheduleDayBadge, getNonTodayScheduleWarning } from "./Assignments";
 import type { Assignment } from "./Assignments";
 import TripSchedulePage from "./scheldules";
 import type { TripHistory } from "./scheldules";
@@ -245,7 +245,27 @@ export default function DriverDashboard() {
   const [isEditingEndKm, setIsEditingEndKm] = useState(false);
   const [isSavingEndKm, setIsSavingEndKm] = useState(false);
 
-  const handleSaveStartKm = async (reqId: string | number, kmStr: string, minKm?: number | null) => {
+  const [nonTodayKmConfirm, setNonTodayKmConfirm] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    reqId: string | number;
+    kmStr: string;
+    minKm?: number | null;
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    reqId: "",
+    kmStr: "",
+  });
+
+  const handleSaveStartKm = async (
+    reqId: string | number,
+    kmStr: string,
+    minKm?: number | null,
+    skipScheduleWarning = false
+  ) => {
     const cleaned = kmStr.replace(/[^\d]/g, '');
     const kmNum = cleaned ? parseInt(cleaned, 10) : NaN;
     if (isNaN(kmNum) || kmNum < 0) {
@@ -265,6 +285,21 @@ export default function DriverDashboard() {
         variant: "warning",
       });
       return;
+    }
+    if (!isEditingStartKm && !skipScheduleWarning) {
+      const targetTrip = rawRequests.find((r) => String(r.id) === String(reqId));
+      const warning = getNonTodayScheduleWarning(targetTrip, kmNum);
+      if (warning) {
+        setNonTodayKmConfirm({
+          isOpen: true,
+          title: warning.title,
+          message: warning.message,
+          reqId,
+          kmStr,
+          minKm,
+        });
+        return;
+      }
     }
     setIsSavingStartKm(true);
     try {
@@ -2747,6 +2782,22 @@ export default function DriverDashboard() {
         confirmText="Mengerti"
         variant={alertModal.variant}
         isAlertOnly={true}
+      />
+
+      {/* Non-Today Schedule Confirmation Modal */}
+      <ConfirmModal
+        isOpen={nonTodayKmConfirm.isOpen}
+        onClose={() => setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={async () => {
+          const { reqId, kmStr, minKm } = nonTodayKmConfirm;
+          setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }));
+          await handleSaveStartKm(reqId, kmStr, minKm, true);
+        }}
+        title={nonTodayKmConfirm.title}
+        message={nonTodayKmConfirm.message}
+        confirmText="Ya, Lanjutkan"
+        cancelText="Batal"
+        variant="warning"
       />
 
       {/* KM Anomaly Warning Modal */}

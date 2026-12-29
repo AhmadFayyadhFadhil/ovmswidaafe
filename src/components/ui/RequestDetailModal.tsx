@@ -6,6 +6,7 @@ import { useAuthContext } from "@/auth/authContext";
 import { exportRequestPDF } from "@/utils/exportHelper";
 import { requestService } from "@/services/modules/requestService";
 import { ConfirmModal } from "./ConfirmModal";
+import { getNonTodayScheduleWarning } from "@/pages/driver/dasboard/Assignments";
 import { buildApproverApprovalLink, buildApproverWaUrl } from "@/utils/whatsappHelper";
 import { formatRequestSchedule } from "@/utils/formatDate";
 
@@ -41,6 +42,44 @@ export function RequestDetailModal({
   const [showResetStart, setShowResetStart] = useState(false);
   const [resetReason, setResetReason] = useState("");
   const [isResettingStart, setIsResettingStart] = useState(false);
+  const [nonTodayKmConfirm, setNonTodayKmConfirm] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    kmVal: number;
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    kmVal: 0,
+  });
+
+  const executeSaveStartKm = async (val: number) => {
+    try {
+      setIsSavingStartKm(true);
+      await requestService.recordStartKm(String(request?.id), val);
+      setLocalStartKm(val);
+      if (request) request.start_km = val;
+      setIsEditingStartKm(false);
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || "Gagal menyimpan KM awal.";
+      const isLockError = errorMsg.includes("masih aktif") || errorMsg.includes("KM Akhir");
+      if (isLockError && request) {
+        request.pending_previous_trip = {
+          is_locked: true,
+          message: errorMsg,
+        };
+      }
+      setAlertModal({
+        isOpen: true,
+        title: isLockError ? "Kendaraan Masih Bertugas" : "Gagal Menyimpan KM Awal",
+        message: errorMsg,
+        variant: "warning",
+      });
+    } finally {
+      setIsSavingStartKm(false);
+    }
+  };
   const [alertModal, setAlertModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -1638,30 +1677,19 @@ export function RequestDetailModal({
                                   });
                                   return;
                                 }
-                                try {
-                                  setIsSavingStartKm(true);
-                                  await requestService.recordStartKm(String(request.id), val);
-                                  setLocalStartKm(val);
-                                  request.start_km = val;
-                                  setIsEditingStartKm(false);
-                                } catch (err: any) {
-                                  const errorMsg = err.response?.data?.message || "Gagal menyimpan KM awal.";
-                                  const isLockError = errorMsg.includes("masih aktif") || errorMsg.includes("KM Akhir");
-                                  if (isLockError) {
-                                    request.pending_previous_trip = {
-                                      is_locked: true,
-                                      message: errorMsg,
-                                    };
+                                if (!isEditingStartKm) {
+                                  const warning = getNonTodayScheduleWarning(request, val);
+                                  if (warning) {
+                                    setNonTodayKmConfirm({
+                                      isOpen: true,
+                                      title: warning.title,
+                                      message: warning.message,
+                                      kmVal: val,
+                                    });
+                                    return;
                                   }
-                                  setAlertModal({
-                                    isOpen: true,
-                                    title: isLockError ? "Kendaraan Masih Bertugas" : "Gagal Menyimpan KM Awal",
-                                    message: errorMsg,
-                                    variant: "warning",
-                                  });
-                                } finally {
-                                  setIsSavingStartKm(false);
                                 }
+                                await executeSaveStartKm(val);
                               }}
                               className="flex-1 h-7 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1 shadow-2xs active:scale-95"
                             >
@@ -2518,6 +2546,22 @@ export function RequestDetailModal({
         confirmText="Mengerti"
         variant={alertModal.variant}
         isAlertOnly={true}
+      />
+
+      {/* Non-Today Schedule Confirmation Modal */}
+      <ConfirmModal
+        isOpen={nonTodayKmConfirm.isOpen}
+        onClose={() => setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={async () => {
+          const val = nonTodayKmConfirm.kmVal;
+          setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }));
+          await executeSaveStartKm(val);
+        }}
+        title={nonTodayKmConfirm.title}
+        message={nonTodayKmConfirm.message}
+        confirmText="Ya, Lanjutkan"
+        cancelText="Batal"
+        variant="warning"
       />
     </div>
   );

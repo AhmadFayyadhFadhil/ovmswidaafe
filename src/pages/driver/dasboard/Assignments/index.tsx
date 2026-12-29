@@ -73,6 +73,60 @@ export function getScheduleDayBadge(dateStr?: string): { label: string; classNam
   return { label: `${String(target.getDate()).padStart(2, "0")} ${months[target.getMonth()]}`, className: "bg-slate-100 text-slate-600 border border-slate-200" };
 }
 
+export function getNonTodayScheduleWarning(
+  trip: any,
+  kmNum?: number
+): { title: string; message: string } | null {
+  if (!trip) return null;
+  const raw = String(trip.startTime || trip.rawStartTime || trip.start_time || trip.date || "").trim();
+  if (!raw) return null;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target: Date | null = null;
+  let timeLabel = "";
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const [y, m, d] = raw.slice(0, 10).split("-").map(Number);
+    target = new Date(y, m - 1, d);
+    if (raw.length >= 16 && (raw[10] === "T" || raw[10] === " ")) {
+      timeLabel = raw.slice(11, 16);
+    }
+  } else if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(raw)) {
+    const [d, m, y] = raw.split(/[-/]/).map(Number);
+    target = new Date(y, m - 1, d);
+    if (trip.time) timeLabel = String(trip.time).slice(0, 5);
+  }
+
+  if (!target || isNaN(target.getTime())) return null;
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return null;
+
+  const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const dateLabel = `${target.getDate()} ${months[target.getMonth()]} ${target.getFullYear()}`;
+  const fullSchedule = timeLabel ? `${dateLabel} • ${timeLabel} WIB` : dateLabel;
+
+  let dayDesc = "";
+  if (diffDays === 1) {
+    dayDesc = `BESOK (${fullSchedule})`;
+  } else if (diffDays > 1) {
+    dayDesc = `${fullSchedule} (bukan hari ini)`;
+  } else {
+    dayDesc = `${fullSchedule} (sudah lewat jadwal)`;
+  }
+
+  const reqId = trip.id ?? trip.requestId ?? "";
+  const dest = trip.destination || trip.rawDestinationPlace || "";
+  const kmText = kmNum !== undefined && !isNaN(kmNum) ? ` (${kmNum.toLocaleString("id-ID")} km)` : "";
+  const tripLabel = reqId ? `#REQ-${String(reqId).replace(/^#?REQ-?/i, "")}` : "perjalanan ini";
+  const destText = dest ? ` — ${dest}` : "";
+
+  return {
+    title: diffDays === 1 ? "Peringatan: Jadwal Besok!" : "Konfirmasi Jadwal Berbeda",
+    message: `Anda akan mengisi KM Awal${kmText} untuk jadwal ${dayDesc} pada ${tripLabel}${destText}. Apakah sudah benar dan yakin ingin melanjutkan?`,
+  };
+}
+
 function AssignmentCard({
   req, onViewDetail, onCompleteTrip
 }: {
