@@ -10,7 +10,7 @@ import { apiClient } from "@/services/api/api";
 import { RequestDetailModal } from "@/components/ui/RequestDetailModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-import MyAssignmentsPage, { getScheduleDayBadge } from "./Assignments";
+import MyAssignmentsPage, { getScheduleDayBadge, getNonTodayScheduleWarning } from "./Assignments";
 import type { Assignment } from "./Assignments";
 import TripSchedulePage from "./scheldules";
 import type { TripHistory } from "./scheldules";
@@ -105,12 +105,31 @@ function RequestCard({
         </div>
       </div>
 
+      {req.pooledLabel && (
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold self-start">
+          <Icon name="groups" className="text-[14px]" />
+          <span>{req.pooledLabel}</span>
+        </div>
+      )}
+
       {/* Actions */}
       <div className="flex items-center justify-between pt-2 border-t border-[#f1f5f9]">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 text-green-700 border border-green-200 text-[11.5px] font-bold rounded-lg">
-          <Icon name="check_circle" className="text-[14px]" />
-          Terjadwal
-        </span>
+        {req.tripStatus === "on_going" ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="sync" className="text-[14px] animate-spin" />
+            Sedang Berjalan
+          </span>
+        ) : req.tripStatus === "completed" ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="check_circle" className="text-[14px]" />
+            Selesai
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 text-green-700 border border-green-200 text-[11.5px] font-bold rounded-lg">
+            <Icon name="check_circle" className="text-[14px]" />
+            Terjadwal
+          </span>
+        )}
         <button
           onClick={() => onViewDetail(req.reqId.replace('#REQ-', ''))}
           className="h-9 px-4 bg-[#2563eb] text-white text-[12px] font-bold rounded-xl hover:bg-[#1d4ed8] active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
@@ -226,7 +245,27 @@ export default function DriverDashboard() {
   const [isEditingEndKm, setIsEditingEndKm] = useState(false);
   const [isSavingEndKm, setIsSavingEndKm] = useState(false);
 
-  const handleSaveStartKm = async (reqId: string | number, kmStr: string, minKm?: number | null) => {
+  const [nonTodayKmConfirm, setNonTodayKmConfirm] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    reqId: string | number;
+    kmStr: string;
+    minKm?: number | null;
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    reqId: "",
+    kmStr: "",
+  });
+
+  const handleSaveStartKm = async (
+    reqId: string | number,
+    kmStr: string,
+    minKm?: number | null,
+    skipScheduleWarning = false
+  ) => {
     const cleaned = kmStr.replace(/[^\d]/g, '');
     const kmNum = cleaned ? parseInt(cleaned, 10) : NaN;
     if (isNaN(kmNum) || kmNum < 0) {
@@ -246,6 +285,21 @@ export default function DriverDashboard() {
         variant: "warning",
       });
       return;
+    }
+    if (!isEditingStartKm && !skipScheduleWarning) {
+      const targetTrip = rawRequests.find((r) => String(r.id) === String(reqId));
+      const warning = getNonTodayScheduleWarning(targetTrip, kmNum);
+      if (warning) {
+        setNonTodayKmConfirm({
+          isOpen: true,
+          title: warning.title,
+          message: warning.message,
+          reqId,
+          kmStr,
+          minKm,
+        });
+        return;
+      }
     }
     setIsSavingStartKm(true);
     try {
@@ -909,6 +963,19 @@ export default function DriverDashboard() {
       }
     }
 
+    const poolGroupId = r.pool_group_id ? String(r.pool_group_id) : undefined;
+    let pooledLabel: string | undefined;
+    if (poolGroupId) {
+      const members = sortedActiveTrips.filter((t) => t.pool_group_id && String(t.pool_group_id) === poolGroupId);
+      if (members.length > 1) {
+        const ids = members.map((m) => `#${m.id}`).sort().join(", ");
+        pooledLabel = `Gabungan (${members.length}): ${ids}`;
+        if (members.some((m) => String(m.rawStatus || "").toLowerCase() === "on_going")) {
+          tripStatusVal = "on_going";
+        }
+      }
+    }
+
     return {
       id: asg?.id || String(r.id),
       avatar,
@@ -923,6 +990,8 @@ export default function DriverDashboard() {
       purpose: r.purpose || "Operational Trip",
       tripStatus: tripStatusVal,
       requestId: String(r.id),
+      poolGroupId,
+      pooledLabel,
     };
   });
 
@@ -2713,6 +2782,22 @@ export default function DriverDashboard() {
         confirmText="Mengerti"
         variant={alertModal.variant}
         isAlertOnly={true}
+      />
+
+      {/* Non-Today Schedule Confirmation Modal */}
+      <ConfirmModal
+        isOpen={nonTodayKmConfirm.isOpen}
+        onClose={() => setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={async () => {
+          const { reqId, kmStr, minKm } = nonTodayKmConfirm;
+          setNonTodayKmConfirm(prev => ({ ...prev, isOpen: false }));
+          await handleSaveStartKm(reqId, kmStr, minKm, true);
+        }}
+        title={nonTodayKmConfirm.title}
+        message={nonTodayKmConfirm.message}
+        confirmText="Ya, Lanjutkan"
+        cancelText="Batal"
+        variant="warning"
       />
 
       {/* KM Anomaly Warning Modal */}
