@@ -48,7 +48,7 @@ function ReqIdBadge({ id }: { id: string }) {
   );
 }
 
-export function getScheduleDayBadge(dateStr?: string): { label: string; className: string } | null {
+export function getDayDiff(dateStr?: string): { diffDays: number; target: Date } | null {
   if (!dateStr) return null;
   const raw = String(dateStr).trim();
   if (!raw) return null;
@@ -66,6 +66,13 @@ export function getScheduleDayBadge(dateStr?: string): { label: string; classNam
   }
   if (!target || isNaN(target.getTime())) return null;
   const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  return { diffDays, target };
+}
+
+export function getScheduleDayBadge(dateStr?: string): { label: string; className: string } | null {
+  const info = getDayDiff(dateStr);
+  if (!info) return null;
+  const { diffDays, target } = info;
   if (diffDays === 0) return { label: "HARI INI", className: "bg-emerald-600 text-white border border-emerald-700" };
   if (diffDays === 1) return { label: "BESOK", className: "bg-amber-100 text-amber-800 border border-amber-300" };
   if (diffDays < 0) return { label: "LEWAT JADWAL", className: "bg-rose-100 text-rose-700 border border-rose-300" };
@@ -257,16 +264,33 @@ export default function MyAssignmentsPage({
   onCompleteTrip
 }: MyAssignmentsPageProps) {
   const [search, setSearch] = useState("");
+  const [dayFilter, setDayFilter] = useState<"all" | "today" | "tomorrow" | "upcoming">("all");
 
   // Only display assignments that belong to the active driver
   const currentList = activeAssignments.length > 0 ? activeAssignments : pendingAssignments;
 
-  const filtered = currentList.filter(
-    (a) =>
+  const todayCount = currentList.filter((a) => getDayDiff(a.date)?.diffDays === 0).length;
+  const tomorrowCount = currentList.filter((a) => getDayDiff(a.date)?.diffDays === 1).length;
+  const upcomingCount = currentList.filter((a) => {
+    const d = getDayDiff(a.date)?.diffDays;
+    return d !== undefined && d >= 2;
+  }).length;
+
+  const filtered = currentList.filter((a) => {
+    const matchesSearch =
       a.requesterName.toLowerCase().includes(search.toLowerCase()) ||
       a.destination.toLowerCase().includes(search.toLowerCase()) ||
-      a.reqId.toLowerCase().includes(search.toLowerCase())
-  );
+      a.reqId.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+
+    if (dayFilter === "today") return getDayDiff(a.date)?.diffDays === 0;
+    if (dayFilter === "tomorrow") return getDayDiff(a.date)?.diffDays === 1;
+    if (dayFilter === "upcoming") {
+      const d = getDayDiff(a.date)?.diffDays;
+      return d !== undefined && d >= 2;
+    }
+    return true;
+  });
 
   return (
     <div className="p-4 sm:p-8 space-y-6">
@@ -276,20 +300,54 @@ export default function MyAssignmentsPage({
         <p className="text-[12.5px] text-[#64748b]">Pantau dan kelola jadwal perjalanan operasional Anda yang aktif dan terjadwal.</p>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8] text-[18px]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari berdasarkan ID, pemohon, atau rute..."
-            className="w-full h-10 pl-9 pr-4 bg-white border border-[#e2e8f0] rounded-xl text-[13px] text-[#475569] placeholder:text-[#94a3b8] focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
-          />
+      {/* Search Bar & Day Filter Pills */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8] text-[18px]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari berdasarkan ID, pemohon, atau rute..."
+              className="w-full h-10 pl-9 pr-4 bg-white border border-[#e2e8f0] rounded-xl text-[13px] text-[#475569] placeholder:text-[#94a3b8] focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20"
+            />
+          </div>
+          <div className="text-[12px] text-[#64748b] font-medium self-end sm:self-auto">
+            Menampilkan <span className="font-bold text-[#0f172a]">{filtered.length}</span> penugasan
+          </div>
         </div>
-        <div className="text-[12px] text-[#64748b] font-medium self-end sm:self-auto">
-          Menampilkan <span className="font-bold text-[#0f172a]">{filtered.length}</span> penugasan
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { key: "all" as const, label: "Semua", count: currentList.length },
+            { key: "today" as const, label: "Hari Ini", count: todayCount },
+            { key: "tomorrow" as const, label: "Besok", count: tomorrowCount },
+            { key: "upcoming" as const, label: "Lusa", count: upcomingCount },
+          ].map((tab) => {
+            const isActive = dayFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setDayFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-xl text-[11.5px] font-bold whitespace-nowrap shrink-0 border transition-all cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? "bg-[#00236f] text-white border-[#00236f] shadow-2xs"
+                    : "bg-white text-slate-600 border-[#e2e8f0] hover:bg-slate-50"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
