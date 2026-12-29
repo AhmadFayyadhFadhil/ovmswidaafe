@@ -183,6 +183,11 @@ function getStatusConfig(rawStatus: string, r?: any) {
         label: "Ditolak",
         color: "bg-[#fef2f2] text-[#dc2626]",
       };
+    case "cancelled":
+      return {
+        label: "Dibatalkan",
+        color: "bg-slate-100 text-slate-600 border border-slate-200",
+      };
     default:
       return {
         label: rawStatus || "Menunggu",
@@ -293,7 +298,7 @@ export default function MyRequestsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [sortOrder, setSortOrder] = useState<"priority" | "id_desc" | "id_asc" | "date_desc" | "date_asc">("priority");
   const [expanded, setExpanded] = useState<string | null>(null);
   const autoExpandedRef = useRef<boolean>(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -449,6 +454,21 @@ export default function MyRequestsPage() {
       if (statusFilter === "All") {
         return true;
       }
+      if (statusFilter === "Diajukan") {
+        return r.rawStatus === "submitted";
+      }
+      if (statusFilter === "Kepala Dept") {
+        return r.rawStatus === "approved_department";
+      }
+      if (statusFilter === "Koor Driver") {
+        return r.rawStatus === "waiting_driver";
+      }
+      if (statusFilter === "Koor GA") {
+        return r.rawStatus === "assigned_by_ga";
+      }
+      if (statusFilter === "Terjadwal") {
+        return ["driver_assigned", "approved_hrd_ga", "approved_hrd", "on_going"].includes(r.rawStatus);
+      }
       if (statusFilter === "In Progress" || statusFilter === "Sedang Berjalan") {
         return ["on_going", "driver_assigned", "approved_hrd_ga", "approved_hrd"].includes(r.rawStatus);
       }
@@ -464,10 +484,29 @@ export default function MyRequestsPage() {
       return true;
     });
 
+    const getStatusRank = (st: string) => {
+      if (st === "on_going") return 0;
+      if (["submitted", "approved_department", "waiting_driver", "assigned_by_ga", "driver_assigned", "approved_hrd", "approved_hrd_ga"].includes(st)) return 1;
+      if (st === "completed") return 2;
+      if (["cancelled", "rejected"].includes(st)) return 3;
+      return 2;
+    };
+
     return [...result].sort((a, b) => {
-      const timeA = new Date(a.start_time || a.startTime || a.created_at || 0).getTime() || Number(a.id) || 0;
-      const timeB = new Date(b.start_time || b.startTime || b.created_at || 0).getTime() || Number(b.id) || 0;
-      return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
+      const idA = Number(a.id) || 0;
+      const idB = Number(b.id) || 0;
+      const timeA = new Date(a.start_time || a.startTime || a.created_at || 0).getTime() || idA;
+      const timeB = new Date(b.start_time || b.startTime || b.created_at || 0).getTime() || idB;
+
+      if (sortOrder === "id_desc") return idB - idA;
+      if (sortOrder === "id_asc") return idA - idB;
+      if (sortOrder === "date_desc") return timeB - timeA;
+      if (sortOrder === "date_asc") return timeA - timeB;
+
+      // Default: "priority" (Active -> Completed -> Cancelled/Rejected), then newest schedule/ID
+      const rankDiff = getStatusRank(a.rawStatus) - getStatusRank(b.rawStatus);
+      if (rankDiff !== 0) return rankDiff;
+      return timeB - timeA;
     });
   }, [requests, search, statusFilter, dateFrom, dateTo, sortOrder]);
 
@@ -656,14 +695,59 @@ export default function MyRequestsPage() {
             <Icon name="calendar_today" className="text-[15px]" />
             <span>{dateFrom || dateTo ? `${dateFrom || "..."} s/d ${dateTo || "..."}` : "Pilih Rentang Tanggal"}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setSortOrder(prev => (prev === "desc" ? "asc" : "desc"))}
-            className="h-10 px-4 border border-[#e2e8f0] bg-white rounded-xl text-[12px] font-bold text-[#475569] hover:bg-[#f8fafc] transition-colors flex items-center gap-2 cursor-pointer"
-          >
-            <Icon name="sort" className="text-[15px]" />
-            <span>{sortOrder === "desc" ? "Urutkan: Terbaru" : "Urutkan: Terlama"}</span>
-          </button>
+          <div className="relative">
+            <Icon name="sort" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b] text-[15px] pointer-events-none" />
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as "priority" | "id_desc" | "id_asc" | "date_desc" | "date_asc")}
+              className="h-10 pl-8 pr-7 border border-[#e2e8f0] bg-white rounded-xl text-[12px] font-bold text-[#475569] hover:bg-[#f8fafc] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#00236f]/20"
+            >
+              <option value="priority">Urut: Status Aktif</option>
+              <option value="id_desc">Urut: No. Request (Terbaru)</option>
+              <option value="id_asc">Urut: No. Request (Terlama)</option>
+              <option value="date_desc">Urut: Jadwal (Terbaru)</option>
+              <option value="date_asc">Urut: Jadwal (Terlama)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Filter Tahapan Stepper */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { key: "All", label: "Semua", count: requests.length },
+            { key: "Diajukan", label: "Diajukan", count: requests.filter(r => r.rawStatus === "submitted").length },
+            { key: "Kepala Dept", label: "Kepala Dept", count: requests.filter(r => r.rawStatus === "approved_department").length },
+            { key: "Koor Driver", label: "Koor Driver", count: requests.filter(r => r.rawStatus === "waiting_driver").length },
+            { key: "Koor GA", label: "Koor GA", count: requests.filter(r => r.rawStatus === "assigned_by_ga").length },
+            { key: "Terjadwal", label: "Terjadwal", count: requests.filter(r => ["driver_assigned", "approved_hrd_ga", "approved_hrd", "on_going"].includes(r.rawStatus)).length },
+            { key: "Completed", label: "Selesai", count: completedCount },
+          ].map((tab) => {
+            const isActive = statusFilter === tab.key || (tab.key === "Completed" && statusFilter === "Selesai");
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setStatus(tab.key);
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[11.5px] font-bold whitespace-nowrap shrink-0 border transition-all cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? "bg-[#00236f] text-white border-[#00236f] shadow-2xs"
+                    : "bg-white text-slate-600 border-[#e2e8f0] hover:bg-slate-50"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {showDatePicker && (
