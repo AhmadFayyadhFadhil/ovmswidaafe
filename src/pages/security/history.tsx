@@ -660,6 +660,26 @@ export default function SecurityHistoryPage() {
                         <span className="text-[11px] font-extrabold text-[#1e3a8a] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
                           REQ #{log.id}
                         </span>
+                        {(() => {
+                          if (!log.pool_group_id) return null;
+                          const poolMembers = requestsList.filter(
+                            (item) => item.pool_group_id && item.pool_group_id === log.pool_group_id
+                          );
+                          if (poolMembers.length <= 1) return null;
+                          const idsLabel = poolMembers
+                            .map((m) => `#${m.id}`)
+                            .sort()
+                            .join(", ");
+                          return (
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80"
+                              title={`Perjalanan Gabungan: ${idsLabel}`}
+                            >
+                              <Icon name="groups" className="text-[13px]" />
+                              <span>Gabungan ({poolMembers.length}): {idsLabel}</span>
+                            </span>
+                          );
+                        })()}
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                             isSplit
