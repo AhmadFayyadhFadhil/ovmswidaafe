@@ -1438,6 +1438,19 @@ export default function DriverDashboard() {
                           <span>Perjalanan Gabungan ({effectivePooledRequests.length} Rombongan)</span>
                         </div>
                       )}
+
+                      {(() => {
+                        const heroDayBadge = getScheduleDayBadge(
+                          currentTrip.startTime || currentTrip.rawStartTime || currentTrip.start_time || currentTrip.date
+                        );
+                        if (!heroDayBadge) return null;
+                        return (
+                          <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide shadow-sm ${heroDayBadge.className}`}>
+                            <Icon name="calendar_today" className="text-[13px]" />
+                            <span>{heroDayBadge.label}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div>
@@ -1491,7 +1504,17 @@ export default function DriverDashboard() {
                           <Icon name="schedule" className="text-[14px] shrink-0" />
                           <span>Departure</span>
                         </div>
-                        <div className="text-[13px] font-bold truncate" title={displayTime}>{displayTime}</div>
+                        {(() => {
+                          const rawDt = String(currentTrip.startTime || currentTrip.rawStartTime || currentTrip.start_time || "").trim();
+                          let shortDate = "";
+                          if (/^\d{4}-\d{2}-\d{2}/.test(rawDt)) {
+                            const [, m, d] = rawDt.slice(0, 10).split("-").map(Number);
+                            const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+                            if (m >= 1 && m <= 12) shortDate = `${d} ${months[m - 1]}`;
+                          }
+                          const label = shortDate ? `${shortDate} • ${displayTime}` : displayTime;
+                          return <div className="text-[13px] font-bold truncate" title={label}>{label}</div>;
+                        })()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#8ca3c4] uppercase tracking-wider mb-1 truncate">
