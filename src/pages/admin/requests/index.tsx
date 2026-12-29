@@ -8,7 +8,7 @@ import { assignmentService } from "@/services/modules/assignmentService";
 import { departmentService } from "@/services/modules/departmentService";
 import type { Department } from "@/services/modules/departmentService";
 import { apiClient } from "@/services/api/api";
-import { exportToExcel, exportReportToPDF, extractRequestKmMetrics } from "@/utils/exportHelper";
+import { exportToExcel, exportReportToPDF, extractRequestKmMetrics, buildPoolExportHelper } from "@/utils/exportHelper";
 import { formatRequestTimeRange } from "@/utils/formatDate";
 
 const getStatusColor = (status: string) => {
@@ -515,7 +515,8 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
           <div className="flex gap-2.5 flex-wrap sm:flex-nowrap">
             <button 
               onClick={() => {
-                const headers = ["ID Request", "Nama Pemohon", "Departemen", "Tipe Armada", "Armada / Kendaraan", "Pengemudi / Driver", "Vendor Sewa", "Biaya Sewa / Rental (Rp)", "KM Keluar (Awal)", "KM Masuk (Akhir)", "Total Tempuh (KM)", "Tujuan Perjalanan", "Jadwal", "Prioritas", "Status"];
+                const headers = ["ID Request", "Grup Pooling", "Nama Pemohon", "Departemen", "Tipe Armada", "Armada / Kendaraan", "Pengemudi / Driver", "Vendor Sewa", "Biaya Sewa / Rental (Rp)", "KM Keluar (Awal)", "KM Masuk (Akhir)", "Total Tempuh (KM)", "Tujuan Perjalanan", "Jadwal", "Prioritas", "Status"];
+                const getPoolMeta = buildPoolExportHelper(filteredList);
                 const rows = filteredList.map((r: any) => {
                   const isExt = !!r.is_external;
                   const rentalCost = isExt 
@@ -530,9 +531,12 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     : (r.driverName || "Belum Ditugaskan");
                   const vendorStr = isExt ? (r.external_provider || "Pihak Ketiga") : "-";
                   const { startKm, endKm, totalKm } = extractRequestKmMetrics(r);
+                  const { poolLabel, isDuplicateKm } = getPoolMeta(r);
+                  const effectiveTotalKm = totalKm !== null ? (isDuplicateKm ? 0 : totalKm) : "-";
 
                   return [
                     `#REQ-${r.id}`, 
+                    poolLabel,
                     r.employee || "-", 
                     r.department || "-", 
                     fleetTypeStr,
@@ -542,7 +546,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     isExt ? rentalCost : 0,
                     startKm !== null ? startKm : "-",
                     endKm !== null ? endKm : "-",
-                    totalKm !== null ? totalKm : "-",
+                    effectiveTotalKm,
                     r.destination || "-", 
                     `${r.date || "-"} ${formatRequestTimeRange(r)}`, 
                     r.priority || "NORMAL", 
@@ -559,6 +563,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
               onClick={() => {
                 const pdfHeaders = ["No", "ID REQ", "Pemohon & Dept", "Tujuan", "Armada & Unit", "Driver", "Biaya Rental (Rp)", "KM Tempuh", "Jadwal", "Status"];
                 let totalKmSum = 0;
+                const getPdfPoolMeta = buildPoolExportHelper(filteredList);
                 const pdfRows = filteredList.map((r: any, idx: number) => {
                   const isExt = !!r.is_external;
                   const rentalCost = isExt 
@@ -571,7 +576,8 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     ? (r.external_driver_name ? `${r.external_driver_name} (Sewa)` : "Sewa Eksternal")
                     : (r.driverName || "Belum Ditugaskan");
                   const { totalKm } = extractRequestKmMetrics(r);
-                  if (totalKm !== null) {
+                  const { isDuplicateKm, primaryId } = getPdfPoolMeta(r);
+                  if (totalKm !== null && !isDuplicateKm) {
                     totalKmSum += totalKm;
                   }
 
@@ -583,7 +589,7 @@ export default function Request({ onNavigate }: { onNavigate?: (p: string) => vo
                     vehicleStr,
                     driverStr,
                     isExt && rentalCost > 0 ? `Rp ${rentalCost.toLocaleString('id-ID')}` : "-",
-                    totalKm !== null ? `${totalKm.toLocaleString('id-ID')} km` : "-",
+                    totalKm !== null ? (isDuplicateKm ? `0 km (ikut #${primaryId})` : `${totalKm.toLocaleString('id-ID')} km`) : "-",
                     `${r.date || "-"} ${formatRequestTimeRange(r)}`.trim(),
                     r.status || "PENDING"
                   ];

@@ -262,6 +262,40 @@ export function extractRequestKmMetrics(req: any): {
 }
 
 /**
+ * Helper to avoid double-counting KM on pooled (Shared Ride) requests in Excel/PDF exports.
+ * Keeps all rows for per-applicant/per-department audit, marks group label, and only counts KM on the first row per pool_group_id.
+ */
+export function buildPoolExportHelper(list: any[]) {
+  const groups = new Map<string, string[]>();
+  list.forEach((r) => {
+    if (!r?.pool_group_id) return;
+    const key = String(r.pool_group_id);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(String(r.id));
+  });
+
+  const countedGroups = new Set<string>();
+
+  return (r: any): { poolLabel: string; isDuplicateKm: boolean; primaryId: string | null } => {
+    if (!r?.pool_group_id) {
+      return { poolLabel: "-", isDuplicateKm: false, primaryId: null };
+    }
+    const key = String(r.pool_group_id);
+    const ids = (groups.get(key) || []).slice().sort((a, b) => Number(a) - Number(b));
+    if (ids.length <= 1) {
+      return { poolLabel: "-", isDuplicateKm: false, primaryId: null };
+    }
+    const primaryId = ids[0];
+    const poolLabel = `Gabungan (${ids.map((id) => `#${id}`).join(", ")})`;
+    if (countedGroups.has(key)) {
+      return { poolLabel, isDuplicateKm: true, primaryId };
+    }
+    countedGroups.add(key);
+    return { poolLabel, isDuplicateKm: false, primaryId };
+  };
+}
+
+/**
  * DIRECT AUTOMATIC PDF FILE DOWNLOAD FOR VEHICLE REQUEST (1-Click)
  * Generates an ultra-neat, publication-grade official PDF document with QR Code & Passenger Details.
  */

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Layout, Icon } from '@/components/layout/RoleLayout';
 import { requestService } from '@/services/modules/requestService';
 import { RequestDetailModal } from '@/components/ui/RequestDetailModal';
-import { exportToExcel, exportReportToPDF, extractRequestKmMetrics } from '@/utils/exportHelper';
+import { exportToExcel, exportReportToPDF, extractRequestKmMetrics, buildPoolExportHelper } from '@/utils/exportHelper';
 
 function StatusBadge({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'ONGOING' | 'CANCELLED' }) {
   const cfg: Record<string, string> = {
@@ -207,6 +207,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
     const headers = [
       "No",
       "ID Request",
+      "Grup Pooling",
       "Jadwal Keberangkatan",
       "Pemohon",
       "Departemen",
@@ -229,6 +230,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
       "Status"
     ];
 
+    const getPoolMeta = buildPoolExportHelper(filtered);
     const rows = filtered.map((r, index) => {
       let passengerNames = "";
       if (Array.isArray(r.passengers) && r.passengers.length > 0) {
@@ -258,12 +260,17 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
         : (r.vehicleModel && r.vehicleModel !== 'Not Assigned' ? r.vehicleModel : '-');
 
       const { startKm: startKmVal, endKm: endKmVal, totalKm: totalKmVal } = extractRequestKmMetrics(r);
+      const { poolLabel, isDuplicateKm } = getPoolMeta(r);
+      const effectiveTotalKm = totalKmVal !== null && totalKmVal !== undefined
+        ? (isDuplicateKm ? 0 : Number(totalKmVal))
+        : "-";
 
       const addPassengers = r.additional_passengers || r.additionalPassengers || "-";
 
       return [
         index + 1,
         `#REQ-${r.id}`,
+        poolLabel,
         `${r.date} ${r.time || ''}`.trim(),
         r.employee || "-",
         r.department || "-",
@@ -280,7 +287,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
         isExt ? rentalCost : 0,
         startKmVal !== null && startKmVal !== undefined ? Number(startKmVal) : "-",
         endKmVal !== null && endKmVal !== undefined ? Number(endKmVal) : "-",
-        totalKmVal !== null && totalKmVal !== undefined ? Number(totalKmVal) : "-",
+        effectiveTotalKm,
         r.security_checked_out_at ? r.security_checked_out_at : "-",
         r.security_checked_in_at ? r.security_checked_in_at : "-",
         r.status || r.rawStatus || "-"
@@ -315,6 +322,7 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
     ];
 
     let totalKmSum = 0;
+    const getPdfPoolMeta = buildPoolExportHelper(filtered);
     const pdfRows = filtered.map((r, index) => {
       const isExt = !!r.is_external;
       const rentalCost = isExt 
@@ -332,10 +340,13 @@ export default function HistoryPage({ onNavigate }: { onNavigate?: (p: string) =
       const vendorStr = isExt ? (r.external_provider || "Pihak Ketiga") : "-";
 
       const { totalKm: totalKmVal } = extractRequestKmMetrics(r);
-      if (totalKmVal !== null) {
+      const { isDuplicateKm, primaryId } = getPdfPoolMeta(r);
+      if (totalKmVal !== null && !isDuplicateKm) {
         totalKmSum += Number(totalKmVal);
       }
-      const kmStr = totalKmVal !== null ? `${Number(totalKmVal).toLocaleString('id-ID')} km` : "-";
+      const kmStr = totalKmVal !== null
+        ? (isDuplicateKm ? `0 km (ikut #${primaryId})` : `${Number(totalKmVal).toLocaleString('id-ID')} km`)
+        : "-";
 
       return [
         index + 1,
